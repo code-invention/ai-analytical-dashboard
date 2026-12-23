@@ -1,0 +1,11 @@
+{
+  "title": "HubSpot",
+  "widgets": [
+    {"spec_version": 1, "type": "kpi", "title": "Deals, all stages", "query": {"metric": "pipeline", "dimensions": []}, "layout": {"w": 4, "h": 2}},
+    {"spec_version": 1, "type": "kpi", "title": "Open deals", "query": {"metric": "open_deals", "dimensions": []}, "layout": {"w": 4, "h": 2}},
+    {"spec_version": 1, "type": "kpi", "title": "Open deal value", "query": {"metric": "open_deal_value", "dimensions": []}, "layout": {"w": 4, "h": 2}},
+    {"spec_version": 1, "type": "bar", "title": "Open deals per stage", "query": {"metric": "open_deals", "dimensions": ["stage"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "bar", "title": "Open deal value per stage", "query": {"metric": "open_deal_value", "dimensions": ["stage"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "table", "title": "Deals per owner", "query": {"metric": "deals_by_status", "dimensions": ["person"]}, "layout": {"w": 12, "h": 5}}
+  ]
+}

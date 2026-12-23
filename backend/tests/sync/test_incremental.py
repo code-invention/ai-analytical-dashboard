@@ -103,7 +103,11 @@ def _connector(url: str, source: str, *, backfilled: bool = True) -> None:
 @pytest.fixture(autouse=True)
 def _clean_jobs(migrated_url: str) -> Iterator[None]:
     yield
-    _exec(migrated_url, "DELETE FROM app.job WHERE kind IN ('sync.incremental', 'dashboards.seed')")
+    _exec(
+        migrated_url,
+        "DELETE FROM app.job"
+        " WHERE kind IN ('sync.incremental', 'dashboards.seed', 'dashboards.seed_app')",
+    )
 
 
 @pytest.mark.integration
@@ -463,6 +467,30 @@ async def test_req094_seed_job_of_another_tenant_does_not_stop_the_seed_of_this_
     assert sorted(r["tenant_id"] for r in _rows(migrated_url, SEEDS)) == sorted(
         [OTHER_TENANT, TENANT]
     )
+
+
+APP_SEEDS = (
+    "SELECT tenant_id, payload->>'source' AS source FROM app.job"
+    " WHERE kind = 'dashboards.seed_app' ORDER BY 1, 2"
+)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-094")
+async def test_req094_incremental_success_queues_the_app_dashboard_job_once_for_its_app(
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+    source: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _connector(migrated_url, source)
+    # A source without a dashboard of its own gets no job.
+    await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert _rows(migrated_url, APP_SEEDS) == []
+    monkeypatch.setattr("aiad.dashboards.seed_job.APP_DASHBOARDS", {source: "asana.json"})
+    for _ in range(2):
+        await run_incremental(worker_engine, TENANT, source, opened(PagedConnector(source)))
+    assert [tuple(r.values()) for r in _rows(migrated_url, APP_SEEDS)] == [(TENANT, source)]
 
 
 @pytest.mark.integration

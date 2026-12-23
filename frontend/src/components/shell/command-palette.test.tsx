@@ -19,6 +19,7 @@ afterEach(() => vi.unstubAllGlobals());
 const dashboards = [
   { id: 'ov', title: 'Management Overview', kind: 'shared', editable: false, prebuilt: true },
   { id: 'd1', title: 'Team Hours', kind: 'own', editable: true, prebuilt: false },
+  { id: 'as', title: 'Asana', kind: 'shared', editable: false, prebuilt: true },
 ];
 const clients = [
   { id: 'c1', name: 'Fabrikam Demo GmbH' },
@@ -67,8 +68,9 @@ describe('search palette of the top bar', () => {
     const list = within(dialog).getByRole('listbox', { name: 'Results' });
     expect(within(within(list).getByRole('group', { name: 'Pages' })).getByRole('option', { name: 'Metrics' })).toBeInTheDocument();
     // The Management Overview is a page, so it does not show a second time as a dashboard.
+    // The dashboard of an app has no menu item, so it shows here (REQ-094).
     const boards = await within(list).findByRole('group', { name: 'Dashboards' });
-    expect(within(boards).getAllByRole('option').map((o) => o.textContent)).toEqual(['Team Hours']);
+    expect(within(boards).getAllByRole('option').map((o) => o.textContent)).toEqual(['Team Hours', 'Asana']);
     expect(within(within(list).getByRole('group', { name: 'Clients' })).getAllByRole('option')).toHaveLength(2);
 
     await userEvent.type(input, 'fabri');

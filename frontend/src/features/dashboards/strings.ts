@@ -46,6 +46,9 @@ export const listStrings = {
   count: (n: number) => `${n} ${n === 1 ? 'dashboard' : 'dashboards'}`,
   editable: 'You can edit',
   loading: 'Loading…',
+  appsTitle: 'From your apps',
+  appsBody: 'One dashboard for each connected app, with live data. It appears after the first import of the app.',
+  appHint: 'Ready dashboard',
 };
 
 // Ready widgets of the add-widget and new-dashboard dialogs.

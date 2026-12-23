@@ -240,7 +240,9 @@ To recover from a wrong listing, run the backfill for the source again. The back
 
 The worker creates the dashboard by itself (AIAD-377): when a backfill ends with success, the job `dashboards.seed` runs. It creates the missing dashboard through the database function `app.ensure_prebuilt_dashboard`, shares it with every Management user of the tenant, and never changes an existing dashboard. `GET /api/admin/prebuilt-dashboards` shows the state (`none`, `pending`, `created`, `failed`); `POST /api/admin/prebuilt-dashboards/retry` queues the job again. A Management user who signs in later gets the share at the first sign-in: the sign-in calls `app.share_prebuilt_dashboards()` (AIAD-386), which shares the dashboard with the session user once and returns 0 for any other role. The command below is now a reset tool for the delivery team, for example after a spec change; it is no longer a Dev setup step.
 
-One prebuilt dashboard exists: the Management Overview (`management_overview.json`, page `/dashboards/overview`). Migration 0060 deletes the former Capacity and Delivery dashboard of each tenant (Tech Lead 2026-12-15). Load the dashboard per tenant with the owner database role:
+Each connected app also has a dashboard (AIAD-535): MOCO, Notion, Jira, HubSpot and Asana. The job `dashboards.seed_app` creates the dashboard of an app after the first successful backfill or incremental sync of that app, once for each tenant and app. A tenant that synced an app before this job existed gets the dashboard after its next sync. No command and no retry endpoint exists for these dashboards. To create one again after a removal, delete the job row of kind `dashboards.seed_app` for that tenant and source: the next sync then queues the job again.
+
+One prebuilt dashboard has a page of its own: the Management Overview (`management_overview.json`, page `/dashboards/overview`). Migration 0060 deletes the former Capacity and Delivery dashboard of each tenant (Tech Lead 2026-12-15). Load the dashboard per tenant with the owner database role:
 
     aiad seed-dashboards <tenant>
 

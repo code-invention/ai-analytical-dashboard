@@ -108,6 +108,21 @@ The list has two tabs:
 Select a dashboard title to open it.
 
 The **Management Overview** is not in the list. It has its own menu item.
+
+Above the tabs, the part **From your apps** shows one ready dashboard for each connected app.
+AIAD creates the dashboard of an app after the first import of that app.
+You can read these dashboards but not change them.
+The search of the top bar finds them too.
+
+| Dashboard | Shows |
+| --- | --- |
+| MOCO | The hours and the absence days, in total, for each team, for each person and for each project. |
+| Notion | The Notion projects, in total, for each status and for each client. |
+| Jira | The delivery health of each project. |
+| HubSpot | The deals, the open deals and the open deal value, in total, for each stage and for each owner. |
+| Asana | The open and the overdue tasks, in total and for each project. |
+
+To make a different view of an app, make your own dashboard and add the ready widgets of the app (section 3.8).
 A card of a shared dashboard shows the badge **View only**: you can read the dashboard but not change it.
 
 To create a dashboard:
@@ -328,6 +343,7 @@ On a dashboard, select **Ask AI**.
 The **Chat** page opens.
 The chat shows **About dashboard**, so the AI uses the dashboard as context.
 The AI does not read the absence days. It can add an absence widget to a dashboard, and the widget shows the figures to you.
+One limit applies: if your tenant syncs the employment contracts from MOCO, the AI can read the available hours of each person and day, and a day without available hours can be a day of absence.
 
 ## 4. Metrics
 
@@ -741,6 +757,7 @@ AIAD keeps your choices of step 3. Exception: after a Jira sign-in for another s
 ### 8.5 Standard dashboard
 
 AIAD creates the standard dashboard **Management Overview** after the first import.
+AIAD also creates one dashboard for each connected app, after the first import of that app (section 3.1). These dashboards have no notice and need no step.
 Until then, the **Data sources** page shows a notice.
 When the dashboard is ready, the notice goes away. The page shows no notice on later visits.
 If the dashboard is missing after an import, the page says so. Select **Create now**.

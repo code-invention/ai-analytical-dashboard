@@ -129,8 +129,8 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_pipeline` | View | Pipeline (deals). No application code reads it since AIAD-531. | 0023 |
 | `curated.v_deal` | View | One row per HubSpot deal: name, status (`open`, `won`, `lost`), amount, close date, stage name and stage position, owner name, company name and client ID. The deal metrics of the widget queries and their drill-down read this view. | 0067 |
 | `curated.v_work_item` | View | One row per Asana task and project: subtype, completed flag and time, created time, due date, overdue flag, project name and client ID. No task name and no person. The task metrics of the widget queries and their drill-down read this view. | 0069 |
-| `curated.v_absence_day` | View | One row per person and day of absence, with the names of the person and of the teams. Dates only, no reason. The drill-down of `absence_days` reads it. The chat tools refuse it. | 0070 |
-| `curated.v_absence_daily` | View | Absence days per day and per person or team, in the shape of `curated.v_hours_daily`. The metric `absence_days` reads it. The chat tools refuse it. | 0070 |
+| `curated.v_absence_day` | View | One row per person and day of absence, with the names of the person and of the teams. Dates only, no reason. The drill-down of `absence_days` reads it. The chat tools refuse it, and `aiad_ai` has no SELECT on it (0071). | 0070, 0071 |
+| `curated.v_absence_daily` | View | Absence days per day and per person or team, in the shape of `curated.v_hours_daily`. The metric `absence_days` reads it. The chat tools refuse it, and `aiad_ai` has no SELECT on it (0071). | 0070, 0071 |
 | `curated.v_source_project` | View | One row per project of a source: name, source, status name, client name, start date and end date. The metric `notion_projects` and its drill-down read the Notion rows. | 0070 |
 | `curated.v_delivery_health` | View | Delivery health per project, with the name of the project. | 0023, 0060 |
 | `curated.v_entity_name` | View | Person name and ID, read by `resolve_entity`. | 0031, 0036 |
@@ -167,8 +167,8 @@ Each function has a fixed `search_path`. The functions marked SECURITY DEFINER t
 | `app.purge_oauth_state()` | Delete old OAuth `state` rows. SECURITY DEFINER. | 0052 |
 | `app.purge_audit(integer)` | Delete audit rows older than the retention limit. SECURITY DEFINER. | 0054 |
 | `app.purge_chat_sessions(integer)` | Delete chat sessions older than the retention limit. SECURITY DEFINER. | 0054 |
-| `app.ensure_prebuilt_dashboard(text, jsonb)` | Create one standard dashboard when it is missing. SECURITY DEFINER. | 0041 |
-| `app.prebuilt_dashboard_count()` | Count the standard dashboards of the tenant (Admin). SECURITY DEFINER. | 0041 |
+| `app.ensure_prebuilt_dashboard(text, jsonb)` | Create one standard dashboard or the dashboard of one app when it is missing. The title must be in its list. SECURITY DEFINER. | 0041, 0071 |
+| `app.prebuilt_dashboard_count()` | Count the Management Overview of the tenant (Admin): 0 or 1. An app dashboard does not count. SECURITY DEFINER. | 0041, 0071 |
 | `app.share_prebuilt_dashboards()` | Share the standard dashboards with Management users. SECURITY DEFINER. | 0047 |
 | `core.admin_unmatched_people()` | List people without a complete link (Admin). SECURITY DEFINER. | 0019 |
 | `core.admin_set_identities(uuid, text[], text[])` | Set the source IDs of a person (Admin). SECURITY DEFINER. | 0019 |

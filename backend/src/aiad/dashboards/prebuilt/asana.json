@@ -1,0 +1,9 @@
+{
+  "title": "Asana",
+  "widgets": [
+    {"spec_version": 1, "type": "kpi", "title": "Open tasks", "query": {"metric": "open_tasks", "dimensions": []}, "layout": {"w": 6, "h": 2}},
+    {"spec_version": 1, "type": "kpi", "title": "Overdue tasks", "query": {"metric": "overdue_tasks", "dimensions": []}, "layout": {"w": 6, "h": 2}},
+    {"spec_version": 1, "type": "bar", "title": "Open tasks per project", "query": {"metric": "open_tasks", "dimensions": ["project"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "table", "title": "Tasks per project", "query": {"metric": "task_status", "dimensions": ["project"]}, "layout": {"w": 12, "h": 5}}
+  ]
+}

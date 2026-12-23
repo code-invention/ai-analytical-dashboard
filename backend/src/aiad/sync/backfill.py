@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
+from aiad.dashboards.seed_job import queue_app_seed_once
 from aiad.sync.connector_config import source_paused
 from aiad.sync.contract import Connector, RawRecord
 from aiad.sync.hooks import HOOKS, SourceHooks, close_run
@@ -218,6 +219,7 @@ async def run_backfill(
     # The run row is closed as success when the block above ends without an error.
     async def queue_seed(session: AsyncSession) -> None:
         await enqueue(session, tenant_id, SEED_DASHBOARDS, "low", dedupe_key=SEED_DASHBOARDS)
+        await queue_app_seed_once(session, tenant_id, source)
 
     # A failure here must not rerun the whole backfill; the Admin retry endpoint recovers.
     try:
