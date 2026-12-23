@@ -30,6 +30,13 @@ The second review of PR #459 approved the PR with two findings that do not block
 - A new test checks what the downgrade of migration 0072 restores: after a downgrade to 0071, the definition of `curated.v_client_360_deal` has no `stage_label`, and `curated.v_client_360_tasks` is gone (`backend/tests/db/test_client360_tasks_view.py`).
 - The brief of AIAD-536 now gives the real size: about 430 changed lines of code and tests.
 
+## Review of PR #460, first round
+The first review approved the PR with four findings that do not block. No later PR of this work exists, so this PR handles them and gets a second review.
+- `docs/architecture.md`, the list of the curated views: the entry of `v_project_360` now says one row for each AIAD project and app.
+- The docstring of `metrics/drilldown.py` now says one record for each linked app.
+- `docs/api/openapi.yaml`: the description of `Metric.source` names the value `apps`.
+- The downgrade test also checks that `curated.v_project_360` is gone after the downgrade.
+
 ## Out of scope
 - A project page of its own. The widget is the joined view of a project for now.
 - HubSpot and Notion figures in the row: both link at client level, and the client page shows them (AIAD-536).

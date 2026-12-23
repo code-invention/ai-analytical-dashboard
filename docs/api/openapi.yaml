@@ -2517,7 +2517,11 @@ components:
       properties:
         key: { type: string, description: "The metric name of a widget query, for example hours" }
         title: { type: string }
-        source: { type: string, description: "The connector that the data comes from, for example moco" }
+        source:
+          type: string
+          description: >-
+            The connector that the data comes from, for example moco; `apps` for a metric that
+            joins MOCO, Jira and Asana (project_overview).
         definitionText: { type: string }
     GlobalFilters:
       type: object

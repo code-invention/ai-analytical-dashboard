@@ -9,8 +9,9 @@ A time entry shows names (person, team, project) and no ID: people read the reco
 Exception: the records of a task metric are one for each task and project. Without a selected
 project, a task of two projects is two records, so a total can have more records than its value.
 
-The records of `project_overview` are the linked source projects of the selected AIAD project,
-each with the figures of its app. They sum to the figures of the row.
+The records of `project_overview` are the linked apps of the selected AIAD project: one record
+for each app, with the names of its linked projects and the figures of that app. They sum to the
+figures of the row.
 """
 
 import uuid
