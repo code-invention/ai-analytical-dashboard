@@ -2,13 +2,14 @@
 key: AIAD-532
 type: task
 title: Map Asana tasks into core as work items
-status: backlog
+status: in_review
 parent: AIAD-488
 labels:
   - backend
   - data
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/455
 ---
 ## Goal
 Asana tasks are in `core`, in the same model for all tenants, so that views and widgets can count them. Today only Asana projects reach `core`; tasks stop in `raw.record`. The task goes to a new table `core.work_item` with a link table to its projects. The Jira figures do not change, because Jira issues stay in `core.issue`. AIAD stores no task name in `core` and no assignee name (REQ-098).
@@ -29,3 +30,5 @@ Asana tasks are in `core`, in the same model for all tenants, so that views and 
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
