@@ -2,13 +2,13 @@
 key: AIAD-534
 type: task
 title: Show MOCO absences and TeamOS projects as dashboard widgets
-status: backlog
+status: in_progress
 parent: AIAD-31
 labels:
   - backend
   - frontend
   - data
-  - risk:medium
+  - risk:high
 estimate: M
 ---
 ## Goal
@@ -31,3 +31,4 @@ Management sees two more kinds of stored data in dashboard widgets. MOCO absence
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
