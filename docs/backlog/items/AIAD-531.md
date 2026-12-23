@@ -3,7 +3,7 @@ key: AIAD-531
 type: task
 title: Show open deals, open deal value and deals per stage and owner as
   dashboard widgets
-status: in_review
+status: done
 parent: AIAD-18
 labels:
   - backend
@@ -37,3 +37,4 @@ Management sees the HubSpot pipeline in dashboard widgets: the number of open de
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): in_review -> done
