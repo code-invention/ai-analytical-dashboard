@@ -56,6 +56,10 @@ class _Rows(list[Any]):
     def all(self) -> list[Any]:
         return list(self)
 
+    def one(self) -> Any:
+        (row,) = self
+        return row
+
 
 def _stub_client(
     roles: tuple[str, ...], results: dict[str, list[Any]], calls: list[Any] | None = None
@@ -79,8 +83,14 @@ def _stub_client(
     return _http(app)
 
 
-# HubSpot and TeamOS link a client; MOCO and Jira link a project of the client.
-_LEVEL = {"hubspot": "client", "notion": "client", "moco": "project", "jira": "project"}
+# HubSpot and TeamOS link a client; MOCO, Jira and Asana link a project of the client.
+_LEVEL = {
+    "hubspot": "client",
+    "notion": "client",
+    "moco": "project",
+    "jira": "project",
+    "asana": "project",
+}
 
 
 def _links(*sources: str, level: str | None = None) -> list[Any]:
@@ -222,7 +232,7 @@ async def test_req030_a_source_without_a_link_returns_no_linked_record() -> None
 
     body = response.json()
     assert response.status_code == 200
-    for section in ("hours", "deals", "delivery", "teamos"):
+    for section in ("hours", "deals", "delivery", "tasks", "teamos"):
         assert body[section] == {"status": "no_linked_record"}
     assert body["links"] == []
 
@@ -288,6 +298,54 @@ async def test_req030_linked_sources_fill_their_sections() -> None:
     assert len(team) == 100 and len(team[2]["responsibilities"]) == 200
     assert "example.com" not in str(team)
     assert {link["source"] for link in body["links"]} == {"moco", "hubspot", "jira", "teamos"}
+
+
+@pytest.mark.req("REQ-030")
+@pytest.mark.req("REQ-098")
+async def test_req030_a_linked_asana_project_fills_the_tasks_section_with_counts() -> None:
+    project = SimpleNamespace(
+        project_id=uuid.UUID(int=7),
+        project_name="Asana Alpha",
+        open_tasks=3,
+        overdue_tasks=1,
+        completed_tasks=5,
+    )
+    # The totals come from their own statement, the only one that reads curated.v_work_item.
+    results = {
+        **_NAME,
+        "v_client_360_link": _links("asana"),
+        "v_work_item": [SimpleNamespace(open_tasks=2, overdue_tasks=0)],
+        "v_client_360_tasks": [project],
+    }
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+
+    assert body["tasks"] == {
+        "status": "ok",
+        "totals": {"openTasks": 2, "overdueTasks": 0},
+        "projects": [
+            {
+                "projectId": str(uuid.UUID(int=7)),
+                "name": "Asana Alpha",
+                "openTasks": 3,
+                "overdueTasks": 1,
+                "completedTasks": 5,
+            }
+        ],
+    }
+    # The Asana link has no web address: AIAD builds none for Asana.
+    assert body["links"] == [
+        {"source": "asana", "sourceId": "asana-1", "name": "Synthetic asana", "url": None}
+    ]
+
+
+@pytest.mark.req("REQ-030")
+async def test_req030_a_client_level_asana_link_does_not_fill_the_tasks_section() -> None:
+    results = {**_NAME, "v_client_360_link": _links("asana", level="client")}
+    async with _stub_client(("management",), results) as http:
+        body = (await http.get(f"/api/clients/{_CLIENT}/360")).json()
+
+    assert body["tasks"] == {"status": "no_linked_record"}
 
 
 @pytest.mark.req("REQ-030")
@@ -375,6 +433,9 @@ _IDS = {
     "TP1": "00000000-0000-0000-0000-000000000201", "TP2": "00000000-0000-0000-0000-000000000202",
     "TP3": "00000000-0000-0000-0000-000000000203", "OTC": "00000000-0000-0000-0000-0000000000d5",
     "OTP": "00000000-0000-0000-0000-0000000000d6",
+    "AS1": "00000000-0000-0000-0000-0000000000b5", "AS2": "00000000-0000-0000-0000-0000000000b6",
+    "AP2": "00000000-0000-0000-0000-0000000000b7", "OAS": "00000000-0000-0000-0000-0000000000d7",
+    "AS3": "00000000-0000-0000-0000-0000000000b8",
 }  # fmt: skip
 _SEED = """
 INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
@@ -406,7 +467,25 @@ INSERT INTO core.deal (tenant_id, source, source_id, company_id, name, stage, st
   VALUES
   (:t, 'hubspot', 'd1', '{CO}', 'Open Deal', 'qualified', NULL, 1000),
   (:t, 'hubspot', 'd2', '{CO}', 'Won Deal', 'closedwon', NULL, 2000),
-  (:t, 'hubspot', 'd3', '{CO2}', 'Unconfirmed Deal', 'qualified', NULL, 500);
+  (:t, 'hubspot', 'd3', '{CO2}', 'Unconfirmed Deal', 'qualified', NULL, 500),
+  (:t, 'hubspot', 'd4', '{CO}', 'Open Deal B', '4711', NULL, 300);
+UPDATE core.deal SET stage_label = 'Qualified to buy' WHERE source_id = 'd1';
+INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VALUES
+  ('{AP2}', :t, 'aiad', 'ap2', '{C1}', 'Second AIAD Project'),
+  ('{AS1}', :t, 'asana', 'as1', NULL, 'Asana Alpha'),
+  ('{AS2}', :t, 'asana', 'as2', NULL, 'Asana Unlinked'),
+  ('{AS3}', :t, 'asana', 'as3', NULL, 'Asana Beta');
+INSERT INTO core.work_item (tenant_id, source, source_id, completed, due_date) VALUES
+  (:t, 'asana', 'w1', false, current_date - 3), (:t, 'asana', 'w2', false, NULL),
+  (:t, 'asana', 'w3', true, current_date - 9), (:t, 'asana', 'w4', false, NULL),
+  (:t, 'asana', 'w5', false, NULL);
+INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)
+  SELECT w.tenant_id, w.id, CASE w.source_id WHEN 'w4' THEN '{AS2}' WHEN 'w5' THEN '{AS3}'
+    ELSE '{AS1}' END::uuid
+  FROM core.work_item w WHERE w.tenant_id = :t;
+INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)
+  SELECT w.tenant_id, w.id, '{AS3}' FROM core.work_item w
+  WHERE w.tenant_id = :t AND w.source_id = 'w1';
 INSERT INTO core.document (tenant_id, source, source_id, title, url, project_id,
   last_edited_at) VALUES
   (:t, 'notion', 'pg1', 'Portal page', 'https://www.notion.so/example-portal', '{TP1}',
@@ -417,11 +496,14 @@ INSERT INTO curated.agg_issue_daily (tenant_id, day, project_id, open_issues, ov
   open_bugs, open_bug_age_days_sum) VALUES (:t, '2026-02-20', '{JP}', 4, 1, 0, 0);
 INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id) VALUES
   (:t, 'moco', 'mp1', 'project', '{AP}'), (:t, 'jira', 'jp1', 'project', '{AP}'),
+  (:t, 'asana', 'as1', 'project', '{AP}'), (:t, 'asana', 'as1', 'project', '{AP2}'),
+  (:t, 'asana', 'as3', 'project', '{AP2}'),
   (:t, 'hubspot', 'co1', 'client', '{C1}'), (:t, 'notion', 'tc1', 'client', '{C1}');
 INSERT INTO core.link_suggestion (tenant_id, source, source_id, entity_type, entity_id,
   confidence, reason) VALUES
   (:t, 'hubspot', 'co2', 'client', '{C1}', 0.9, 'synthetic'),
-  (:t, 'moco', 'mp2', 'project', '{AP}', 0.9, 'synthetic')
+  (:t, 'moco', 'mp2', 'project', '{AP}', 0.9, 'synthetic'),
+  (:t, 'asana', 'as2', 'project', '{AP}', 0.9, 'synthetic')
 """
 _SEED_OTHER = """
 INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
@@ -430,17 +512,22 @@ INSERT INTO core.client (id, tenant_id, source, source_id, name) VALUES
 INSERT INTO core.project (id, tenant_id, source, source_id, client_id, name) VALUES
   ('{OAP}', :o, 'aiad', 'oap1', '{OC}', 'Other AIAD Project'),
   ('{OTP}', :o, 'notion', 'tp1', '{OTC}', 'Other Tenant Portal'),
-  ('{OMP}', :o, 'moco', 'mp1', NULL, 'Other MOCO');
+  ('{OMP}', :o, 'moco', 'mp1', NULL, 'Other MOCO'),
+  ('{OAS}', :o, 'asana', 'as1', NULL, 'Other Asana');
+INSERT INTO core.work_item (tenant_id, source, source_id) VALUES (:o, 'asana', 'w1');
+INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)
+  SELECT w.tenant_id, w.id, '{OAS}' FROM core.work_item w WHERE w.tenant_id = :o;
 INSERT INTO core.person (id, tenant_id, name) VALUES ('{OP}', :o, 'Other Person');
 INSERT INTO core.time_entry (tenant_id, source, source_id, person_id, project_id, entry_date,
   hours, billable) VALUES (:o, 'moco', 'ot1', '{OP}', '{OMP}', '2026-02-10', 1000, true);
 INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_id) VALUES
   (:o, 'moco', 'mp1', 'project', '{OAP}'), (:o, 'hubspot', 'co1', 'client', '{OC}'),
-  (:o, 'notion', 'tc1', 'client', '{OC}')
+  (:o, 'asana', 'as1', 'project', '{OAP}'), (:o, 'notion', 'tc1', 'client', '{OC}')
 """
 _CLEAN = (
     "core.source_ref", "core.link_suggestion", "curated.agg_issue_daily", "core.document",
-    "core.deal", "core.company", "core.time_entry", "core.person", "core.project", "core.client",
+    "core.deal", "core.company", "core.time_entry", "core.person", "core.work_item_project",
+    "core.work_item", "core.project", "core.client",
 )  # fmt: skip
 
 
@@ -489,9 +576,81 @@ async def test_req030_req017_the_views_return_confirmed_links_only(
         ("Person A", 7.0),
         ("Person B", 2.0),
     }
-    assert [d["name"] for d in body["deals"]["deals"]] == ["Open Deal"]
+    # A deal shows the name of its stage, and the stage ID when no name is stored (AIAD-536).
+    assert [(d["name"], d["stage"]) for d in body["deals"]["deals"]] == [
+        ("Open Deal", "Qualified to buy"),
+        ("Open Deal B", "4711"),
+    ]
     assert body["delivery"]["projects"][0]["openIssues"] == 4
-    assert {link["source"] for link in body["links"]} == {"moco", "jira", "hubspot", "teamos"}
+    assert {link["source"] for link in body["links"]} == {
+        "moco",
+        "jira",
+        "hubspot",
+        "teamos",
+        "asana",
+    }
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+@pytest.mark.req("REQ-098")
+async def test_req030_the_tasks_of_a_linked_asana_project_show_as_counts(
+    live: httpx.AsyncClient,
+) -> None:
+    body = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()
+    without = (await live.get(f"/api/clients/{_IDS['C2']}/360")).json()
+
+    # Asana Alpha links to two projects of the client and is one row. The project with a link
+    # suggestion only does not show, and neither does the project of another tenant.
+    assert body["tasks"]["projects"] == [
+        {
+            "projectId": _IDS["AS1"],
+            "name": "Asana Alpha",
+            "openTasks": 2,
+            "overdueTasks": 1,
+            "completedTasks": 1,
+        },
+        {
+            "projectId": _IDS["AS3"],
+            "name": "Asana Beta",
+            "openTasks": 2,
+            "overdueTasks": 1,
+            "completedTasks": 0,
+        },
+    ]
+    assert without["tasks"] == {"status": "no_linked_record"}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+@pytest.mark.req("REQ-098")
+async def test_req030_the_task_totals_count_a_task_of_two_linked_projects_once(
+    live: httpx.AsyncClient,
+) -> None:
+    tasks = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()["tasks"]
+
+    # One open, overdue task is in Asana Alpha and in Asana Beta: each project row counts it.
+    assert sum(p["openTasks"] for p in tasks["projects"]) == 4
+    assert sum(p["overdueTasks"] for p in tasks["projects"]) == 2
+    assert tasks["totals"] == {"openTasks": 3, "overdueTasks": 1}
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-030")
+async def test_req030_linked_asana_projects_without_tasks_give_totals_of_zero(
+    seeded: str, live: httpx.AsyncClient
+) -> None:
+    engine = create_engine(seeded)
+    with engine.begin() as conn:
+        conn.execute(
+            text("DELETE FROM core.work_item_project WHERE tenant_id = :t"), {"t": _TENANT}
+        )
+    engine.dispose()
+
+    tasks = (await live.get(f"/api/clients/{_IDS['C1']}/360")).json()["tasks"]
+
+    assert tasks["totals"] == {"openTasks": 0, "overdueTasks": 0}
+    assert [p["openTasks"] for p in tasks["projects"]] == [0, 0]
 
 
 @pytest.mark.integration
@@ -570,6 +729,7 @@ _VIEWS = (
     "v_client_360_hours",
     "v_client_360_deal",
     "v_client_360_delivery",
+    "v_client_360_tasks",
     "v_client_360_teamos",
 )
 
@@ -593,6 +753,27 @@ def _count_rows(url: str, roles: str, where: str) -> dict[str, int]:
             }
     finally:
         engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-067")
+def test_req067_the_app_role_and_the_chat_role_can_read_the_tasks_view(
+    migrated_url: str,  # noqa: F811
+) -> None:
+    engine = create_engine(migrated_url)
+    try:
+        with engine.connect() as conn:
+            granted = {
+                role: conn.execute(
+                    text("SELECT has_table_privilege(:r, 'curated.v_client_360_tasks', 'SELECT')"),
+                    {"r": role},
+                ).scalar_one()
+                for role in ("aiad_app", "aiad_ai")
+            }
+    finally:
+        engine.dispose()
+
+    assert granted == {"aiad_app": True, "aiad_ai": True}
 
 
 @pytest.mark.integration

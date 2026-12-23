@@ -162,6 +162,46 @@ it('[REQ-030] [REQ-076] a fully linked client shows the key figures and every se
   expect((await axe(container)).violations).toEqual([]);
 });
 
+// One open, overdue task is in both projects: the rows add up to 6 and 2, the totals say 5 and 1.
+const asanaTasks = {
+  status: 'ok',
+  totals: { openTasks: 5, overdueTasks: 1 },
+  projects: [
+    { projectId: 'a1', name: 'Asana Alpha', openTasks: 4, overdueTasks: 1, completedTasks: 7 },
+    { projectId: 'a2', name: 'Asana Beta', openTasks: 2, overdueTasks: 1, completedTasks: 0 },
+  ],
+};
+
+it('[REQ-030] [REQ-098] with Asana connected the page shows the task counts of each linked Asana project', async () => {
+  const links = [...full.links, { source: 'asana', sourceId: 'as-1', name: 'Asana Alpha' }];
+  const { container } = open({ ...full, links, tasks: asanaTasks }, 200, on('jira', 'hubspot', 'asana'));
+  await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
+  expect(sourceBadges()).toEqual(['Notion: linked · t-1', 'Jira: linked', 'HubSpot: linked', 'Asana: linked · Asana Alpha']);
+  expect(factLabels()).toEqual(['Projects', 'Last update', 'Open deals', 'Delivery health', 'Open tasks']);
+  expect(fact('Open tasks')).toHaveTextContent('Open tasks51 overdue');
+  const section = screen.getByRole('region', { name: 'Asana tasks' });
+  const rows = within(section).getAllByRole('row').map((r) => r.textContent);
+  expect(rows).toEqual(['ProjectOpen tasksOverdueCompleted', 'Asana Alpha417', 'Asana Beta210']);
+  expect((await axe(container)).violations).toEqual([]);
+});
+
+it('[REQ-030] with Asana connected and no linked Asana project the part says "no linked record"', async () => {
+  // An older response has no tasks field: the page reads it as no linked record.
+  open(full, 200, on('jira', 'hubspot', 'asana'));
+  const section = await screen.findByRole('region', { name: 'Asana tasks' });
+  expect(within(section).getByText('No linked record')).toBeInTheDocument();
+  expect(sourceBadges()).toContain('Asana: no linked record');
+  expect(fact('Open tasks')).toHaveTextContent('Open tasks–No linked record');
+});
+
+it('[REQ-030] without an enabled Asana connector the page hides every Asana part', async () => {
+  const links = [...full.links, { source: 'asana', sourceId: 'as-1', name: 'Asana Alpha' }];
+  open({ ...full, links, tasks: asanaTasks });
+  await screen.findByRole('region', { name: 'Jira delivery health' });
+  expect(screen.queryByText(/Asana/)).not.toBeInTheDocument();
+  expect(factLabels()).toEqual(['Projects', 'Last update', 'Open deals', 'Delivery health']);
+});
+
 it('[REQ-030] the page shows no MOCO part and no list of source records', async () => {
   open({ ...full, links: [...full.links, { source: 'moco', sourceId: 'm-2', name: null }] });
   await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });

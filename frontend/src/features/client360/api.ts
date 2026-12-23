@@ -3,7 +3,7 @@ import { apiJson } from '@/api/client';
 
 export { ApiError } from '@/api/client';
 
-export type SourceName = 'moco' | 'jira' | 'teamos' | 'hubspot';
+export type SourceName = 'moco' | 'jira' | 'teamos' | 'hubspot' | 'asana';
 
 export interface NoLinkedRecord {
   status: 'no_linked_record';
@@ -38,6 +38,18 @@ export interface Client360 {
       overdueShare: number | null;
       sprintCompletion: number | null;
       openBugs: number;
+    }[];
+  }>;
+  // The Asana projects that link to a project of the client. An older response lacks the field.
+  tasks?: Section<{
+    // A task of two linked projects is in two project rows, and once in the totals.
+    totals: { openTasks: number; overdueTasks: number };
+    projects: {
+      projectId: string;
+      name: string;
+      openTasks: number;
+      overdueTasks: number;
+      completedTasks: number;
     }[];
   }>;
   teamos: Section<{

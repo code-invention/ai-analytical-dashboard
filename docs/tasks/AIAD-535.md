@@ -1,7 +1,7 @@
 # AIAD-535: Create one dashboard per connected app after its first import, and test that each synced entity has a screen
 
 **Story:** AIAD-41 · **Requirement IDs:** REQ-029, REQ-052, REQ-083, REQ-094 · **Labels:** backend, frontend · **Estimate:** M
-**Risk:** risk:high — Migration 0071 replaces two SECURITY DEFINER functions. `app.ensure_prebuilt_dashboard` is the only way for the worker role to create a dashboard of the system owner, so a change to it is a change to a privilege boundary. The change adds five titles to its list and nothing else. No stored data changes. No personal data. No sign-in change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — Migration 0071 replaces two SECURITY DEFINER functions. `app.ensure_prebuilt_dashboard` is the only way for the worker role to create a dashboard of the system owner, so a change to it is a change to a privilege boundary. The change adds five titles to its list and removes the title 'Capacity and Delivery' of the dashboard that migration 0060 removed; the rest of the function is unchanged. No stored data changes. No personal data. No sign-in change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-531, AIAD-533, AIAD-534 (the metrics of the widgets; migration order: 0071 follows 0070)
 **Branch:** `feat/AIAD-535-app-dashboards` off `development` · **Approx. changed lines:** 400 of code and tests, plus docs
 **Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator; the words are in the notes of REQ-094 in `docs/requirements.md`).
