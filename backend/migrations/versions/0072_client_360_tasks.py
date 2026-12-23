@@ -38,7 +38,9 @@ GROUP BY p.tenant_id, p.client_id, ap.id, ap.name
 _COMMENT = (
     "COMMENT ON VIEW curated.v_client_360_tasks IS 'One row per client and linked Asana project:"
     " the open, the overdue and the completed tasks of the project. An Asana project that links"
-    " to two projects of one client is one row.'"
+    " to two projects of one client is one row. A task of two linked projects is in the row of"
+    " each project: do not add the rows for a total of the client, count distinct work_item_id"
+    " of curated.v_work_item.'"
 )
 
 

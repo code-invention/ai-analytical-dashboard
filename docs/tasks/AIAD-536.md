@@ -13,7 +13,8 @@ A user who links an Asana project to a project of a client expects the Asana wor
 - An Asana project links at project level, as a Jira project does: `core.source_ref` has a row with `entity_type = 'project'` and `source = 'asana'` for an AIAD project, and the AIAD project names the client.
 - `curated.v_client_360_tasks` (migration 0072) has one row for each client and linked Asana project. It reads `curated.v_work_item`, so the rules of the task metrics apply: the state of a task is its completed flag, a task is overdue when it is open and its due date is before today in Europe/Berlin, and a task of two projects counts in each project.
 - `curated.v_client_360_deal` now gives `COALESCE(stage_label, stage)`: the stage name from HubSpot, or the stage ID when AIAD has no name.
-- `GET /api/clients/{id}/360` has the new section `tasks` with the shape of the other sections (`status` and `projects`). A client without a linked Asana project gets `no_linked_record`.
+- `GET /api/clients/{id}/360` has the new section `tasks` with the shape of the other sections (`status` and `projects`), plus `totals` (open and overdue tasks of the client). A client without a linked Asana project gets `no_linked_record`.
+- The totals count a task of two linked Asana projects once. The API reads them from `curated.v_work_item` with a count of distinct tasks. The header figure **Open tasks** shows the totals, not the sum of the project rows.
 - The client page shows the Asana parts only when the tenant has the Asana connector on: the badge **Asana**, the figure **Open tasks** and the part **Asana tasks**. The pattern is the pattern of Jira and HubSpot on that page.
 
 ## Constraints
@@ -30,6 +31,10 @@ The review of PR #458 approved the PR with four findings that do not block. This
 - A test covers the app card of a ready dashboard without the name of an app (the neutral mark).
 - Not changed: the app-dashboard job and the Management Overview job are queued in one transaction. A failure rolls back both, and no job row stays. The next successful sync of the source then queues both again, so a transaction of its own gives no extra safety here.
 
+## Review of PR #459, first round
+- Blocking: the header figure **Open tasks** added the project rows, so a task of two linked Asana projects counted twice. Fix: the API gives `tasks.totals` from a count of distinct tasks, and the header shows the totals. An integration test seeds one task in two linked Asana projects. A frontend test gives totals that differ from the sum of the rows.
+- Not blocking: a test now checks that `aiad_app` and `aiad_ai` have SELECT on `curated.v_client_360_tasks`.
+
 ## Out of scope
 - The joined project widget with the figures of all linked apps (AIAD-537).
 - A list of the tasks of a project, and Asana people.
@@ -37,6 +42,7 @@ The review of PR #458 approved the PR with four findings that do not block. This
 
 ## Done when
 - [x] Given a client with a project that an Asana project links to, then the section `tasks` has one row for each linked Asana project with the open, the overdue and the completed tasks (REQ-030, REQ-098).
+- [x] Given one task in two linked Asana projects of a client, then each project row counts the task, and `tasks.totals` counts it once. The header figure shows the totals (REQ-030).
 - [x] Given a client without a linked Asana project, or an Asana link at client level, then the section `tasks` is `no_linked_record`.
 - [x] Given an Asana project of another tenant, then its tasks do not count (REQ-052).
 - [x] Given a deal in a stage with a name, then the deals section gives the name. Given a stage without a name, then it gives the stage ID.

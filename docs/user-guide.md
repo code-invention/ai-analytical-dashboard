@@ -417,7 +417,7 @@ The top card shows the client and its key figures:
 - **People**: the number of persons in the teams of these projects.
 - **Last update**: the date of the latest change of a project, and the name of that project.
 - **Open deals** and **Delivery health**: these figures show when the tenant uses HubSpot and Jira.
-- **Open tasks**: the number of open Asana tasks in the linked Asana projects, and the number of overdue tasks.
+- **Open tasks**: the number of open Asana tasks in the linked Asana projects, and the number of overdue tasks. A task that is in two linked Asana projects counts once in these figures.
   This figure shows when the tenant uses Asana.
 
 The page has no MOCO part.
@@ -441,6 +441,7 @@ Below the top card, the page shows these parts:
   If a deal has no amount, the page shows **No amounts set**.
 - **Jira delivery health**: the Jira projects of the client, with the columns **Project**, **Open issues**, **Overdue**, **Overdue share**, **Sprint completion** and **Open bugs**.
 - **Asana tasks**: the Asana projects that link to a project of the client, with the columns **Project**, **Open tasks**, **Overdue** and **Completed**.
+  A task that is in two linked Asana projects shows in the row of each project. The figure **Open tasks** in the header counts it once, so the header can show a lower number than the sum of the rows.
   This part shows when the tenant uses Asana.
   It shows counts only. AIAD does not store the name of a task or the name of its assignee.
   A task of two linked Asana projects counts in each project.
