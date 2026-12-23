@@ -79,8 +79,9 @@ MIN_DELETE_ROWS = 5
 CHUNKED = frozenset({("notion", "document"), ("jira", "issue")})
 # TeamOS stores a page as a client, a project and a document row under the same page ID.
 PAGE_ENTITIES = ("client", "project", "document")
-# A MOCO user becomes a person with an identity; the person goes when no identity is left.
-PERSON_ENTITY = ("moco", "user")
+# A MOCO user or a HubSpot owner becomes a person with an identity; the person goes when no
+# identity is left.
+PERSON_ENTITIES = frozenset({("moco", "user"), ("hubspot", "owner")})
 
 _NOW = text("SELECT now()")
 _EXCLUDED = text("SELECT page_id FROM app.excluded_page")
@@ -319,7 +320,7 @@ async def _delete(
             done.core = await delete_core_rows(
                 session, table, await _core_ids(session, table, source, ids)
             )
-        elif (source, entity) == PERSON_ENTITY:
+        elif (source, entity) in PERSON_ENTITIES:
             done.core = await _delete_people(session, source, ids)
         result = await session.execute(_DELETE_RAW, {"s": source, "e": entity, "ids": ids})
         done.raw = int(result.rowcount)  # type: ignore[attr-defined]

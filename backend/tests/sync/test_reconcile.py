@@ -37,6 +37,8 @@ TABLES = (
     "core.issue_status_change",
     "core.issue",
     "core.sprint",
+    "core.deal",
+    "core.company",
     "core.project",
     "core.person_identity",
     "core.person",
@@ -205,6 +207,42 @@ async def test_req009_deleted_user_removes_the_person_and_their_time(
     await _reconcile(worker_engine, "moco", listing)
     assert _col(migrated_url, "SELECT id FROM core.person WHERE tenant_id = :t", t=T) == []
     assert _col(migrated_url, "SELECT 1 FROM core.time_entry WHERE tenant_id = :t", t=T) == []
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-006")
+async def test_req009_a_deleted_hubspot_owner_and_company_leave_core_and_the_deal_stays(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    _exec(
+        migrated_url,
+        "INSERT INTO core.person (id, tenant_id, name) VALUES (:p, :t, 'Owner'), (:k, :t, 'Kept');"
+        "INSERT INTO core.person_identity (tenant_id, person_id, source, external_id) VALUES"
+        " (:t, :p, 'hubspot', 'o1'), (:t, :k, 'hubspot', 'o2'), (:t, :k, 'moco', 'u2');"
+        "INSERT INTO core.company (id, tenant_id, source, source_id, name)"
+        " VALUES (:c, :t, 'hubspot', 'c1', 'Gone Co');"
+        "INSERT INTO core.deal (tenant_id, source, source_id, name, company_id, owner_id)"
+        " VALUES (:t, 'hubspot', 'd1', 'Deal', :c, :p)",
+        t=T,
+        p=PERSON,
+        k=P1,
+        c=P2,
+    )
+    _raw(migrated_url, "hubspot", "owner", "o1", "o2")
+    _raw(migrated_url, "hubspot", "company", "c1")
+    _raw(migrated_url, "hubspot", "deal", "d1")
+    listing = Listing(
+        "hubspot", ("owner", "company", "deal"), {"owner": set(), "company": set(), "deal": {"d1"}}
+    )
+    await _reconcile(worker_engine, "hubspot", listing)
+    # The person with a MOCO identity stays; the one with no identity left goes.
+    people = "SELECT name FROM core.person WHERE tenant_id = :t"
+    assert _col(migrated_url, people, t=T) == ["Kept"]
+    assert _col(migrated_url, "SELECT 1 FROM core.company WHERE tenant_id = :t", t=T) == []
+    deal = "SELECT company_id::text || owner_id::text FROM core.deal WHERE tenant_id = :t"
+    assert _col(migrated_url, deal, t=T) == [None]
 
 
 @pytest.mark.integration

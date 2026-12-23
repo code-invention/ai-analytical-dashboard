@@ -35,8 +35,8 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 | `core.client` | Clients. Registry rows have `source = 'aiad'`. | Registry API; MOCO clients (off by default); TeamOS | Yes (`name` may name a person, for example a sole trader) |
 | `core.project` | Projects, TeamOS text sections and team. | Registry API; MOCO projects (off); Jira; TeamOS; Asana (selected projects) | Yes (`overview`, `success_criteria`, `business_value`, `team`) |
 | `core.task` | Tasks. Time entries store ID and name only. | MOCO projects (off); MOCO time entries | No (name reviewed) |
-| `core.person` | People. | MOCO users; people matching | Yes (`name`, `email`, `role`) |
-| `core.person_identity` | Source IDs and email of each person. | MOCO users; Jira; manual override | Yes (`email`) |
+| `core.person` | People. | MOCO users; HubSpot owners (a new owner only); people matching | Yes (`name`, `email`, `role`) |
+| `core.person_identity` | Source IDs and email of each person. | MOCO users; HubSpot owners; Jira; manual override | Yes (`email`) |
 | `core.team` | Teams. | MOCO users | No (name reviewed) |
 | `core.team_member` | Team membership links. | MOCO users | Yes (linked to a person via `person_id`) |
 | `core.employment_contract` | Target hours per person. | MOCO employments (off by default) | Yes (linked to a person via `person_id`) |
@@ -46,8 +46,8 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 | `core.invoice` | Invoices. | MOCO invoices (off; parked) | No |
 | `core.planned_billing` | Planned billing per month. | MOCO planned billing (off) | No |
 | `core.internal_cost_rate` | Internal cost per hour. Management only. | MOCO cost rates (off) | Yes (`hourly_cost`) |
-| `core.company` | Companies (HubSpot). | Not written on development (see note) | No (name reviewed) |
-| `core.deal` | Deals and owner link (HubSpot). | Not written on development (see note) | Yes (linked to a person via `owner_id`) |
+| `core.company` | Companies (HubSpot). | HubSpot companies (see note) | No (name reviewed) |
+| `core.deal` | Deals and owner link (HubSpot). | HubSpot deals (see note) | Yes (linked to a person via `owner_id`) |
 | `core.sprint` | Jira sprints. | Jira | No (name reviewed) |
 | `core.issue` | Jira issues. | Jira | Yes (linked to a person via `assignee_id`) |
 | `core.issue_status_change` | Status history of each issue. | Jira | No |
@@ -58,7 +58,13 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 | `core.source_ref` | Links between AIAD records and source records. | Mapping screens; link suggestions | No |
 | `core.link_suggestion` | Suggested links with confidence and reason. | Link-suggestion job | Yes (`reason`) |
 
-**Note on HubSpot.** The HubSpot connector writes its records to `raw.record` only. No code on development writes `core.company` or `core.deal`. The reconcile job and the synthetic generator refer to these tables. The HubSpot core mapping is not built. See the connectors page.
+**Note on HubSpot (AIAD-289).** The page hook `map_hubspot` (`connectors/hubspot/core_mapping.py`) writes each page into `core` in the transaction of the raw write.
+
+- A company goes to `core.company` with its name. A company without a name uses its domain. A company without both is skipped. The mapping never changes `client_id`.
+- A deal goes to `core.deal`: name, pipeline, stage, amount, close date (the UTC day), owner and status. The status is `won`, `lost` or `open`. It comes from the HubSpot properties `hs_is_closed` and `hs_is_closed_won`, which HubSpot calculates for every pipeline. A deal without a name gets the name "Unnamed deal", so it still counts. `currency` keeps its default, `EUR`: the sync does not read a currency.
+- An owner becomes a `core.person` with a `hubspot` row in `core.person_identity`. The `people.match` job then joins it to the person of another source with the same email. An owner that has a person already changes only the email of its identity. A new owner without a name gets the name "HubSpot owner" and its HubSpot ID, never its email. A new owner without a name and without an email is skipped.
+- At the end of each run, `link_deal_companies` sets `company_id` of every deal from the stored `deal_company` records. A deal with more than one company uses the company with the lowest ID. A link that left `raw.record` leaves the deal at the next run end.
+- The reconcile job removes a deleted company and a deleted deal from `core`. It removes the identity of a deleted owner, and the person when no identity is left.
 
 **Note on Asana.** The Asana connector writes the selected projects to `raw.record` and to `core.project` with `source = 'asana'`: name, status from the archived flag, start date and end date. It writes the tasks to `raw.record` only. No Asana task is in `core.issue` or `core.task`, so the Jira figures and `curated.v_project_risk` do not change. A task record holds the ID of the task, the IDs of its selected projects, the section name in each of them, the assignee ID, the subtype, the completed flag and the dates. It holds no task name, no description and no person name (REQ-077). The Data sources card counts both entities with `core.admin_source_counts()`.
 
