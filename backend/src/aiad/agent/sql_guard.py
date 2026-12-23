@@ -51,7 +51,8 @@ SCHEMA = "curated"
 # the audit summaries (REQ-049). The name check holds for a qualified and an unqualified name.
 BLOCKED_VIEWS = frozenset({"v_dataset_rows", "v_dataset"})
 # Absence days per person: a dashboard widget shows them to Management, and the chat model does
-# not read them (AIAD-534). The Tech Lead decides if the chat may.
+# not read them (AIAD-534). The Tech Lead decides if the chat may. The database refuses the
+# chat role too: migration 0071 revokes its SELECT on the two views.
 PRIVATE_VIEWS = frozenset({"v_absence_day", "v_absence_daily"})
 MAX_SQL_LENGTH = 10_000  # also keeps the parser away from the recursion limit
 

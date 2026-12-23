@@ -8,6 +8,7 @@ from sqlalchemy import Engine, text
 from isolation.conftest import purge_tenant, seed_tenant
 from isolation.support import (
     CAN_READ,
+    NOT_FOR_THE_CHAT,
     Relation,
     base_tables,
     check_tenant,
@@ -87,7 +88,8 @@ def test_req066_no_table_returns_a_foreign_row(
             # An empty readable set would make the leak check pass without checking anything.
             assert readable, f"{role} reads no relation"
             if ai:
-                assert readable == curated
+                closed = {r.qualified for r in rels if f"{r.schema}.{r.name}" in NOT_FOR_THE_CHAT}
+                assert readable == curated - closed
             cross = WORKER_CROSS_TENANT if role == "aiad_worker" else frozenset()
             problems += check_tenant(conn, tenant, rels, expected, cross)
     assert problems == []

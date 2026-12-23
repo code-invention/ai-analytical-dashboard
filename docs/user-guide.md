@@ -354,6 +354,7 @@ On a dashboard, select **Ask AI**.
 The **Chat** page opens.
 The chat shows **About dashboard**, so the AI uses the dashboard as context.
 The AI does not read the absence days. It can add an absence widget to a dashboard, and the widget shows the figures to you.
+One limit applies: if your tenant syncs the employment contracts from MOCO, the AI can read the available hours of each person and day, and a day without available hours can be a day of absence.
 
 ## 4. Metrics
 

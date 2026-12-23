@@ -203,7 +203,8 @@ def make_propose_changes(
         smallest show as one part "Other". Use a donut only when the user asks for shares, and
         only for values that add up, never for a ratio. On a metric, a donut needs one dimension
         and a metric whose rows add up to one total: hours, absence_days, pipeline, open_deals,
-        open_deal_value or notion_projects.
+        open_deal_value or notion_projects. A donut of absence_days takes the dimension person
+        only: a person of two teams counts in each team, so the teams do not add up.
 
         When no metric gives the figure, a widget can use an AI query: set "query":
         {"ai_query": true} alone in the spec, and add "sql": "<one SELECT on the curated views>"

@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
-from isolation.support import SCHEMAS, relations, set_context
+from isolation.support import NOT_FOR_THE_CHAT, SCHEMAS, relations, set_context
 
 pytestmark = pytest.mark.integration
 
@@ -51,7 +51,8 @@ def test_req067_aiad_ai_has_select_on_curated_only(owner_engine: Engine) -> None
     assert {rel for _, rel in granted if not rel.startswith("curated.")} == set()
     if not curated:
         pytest.skip("curated has no relations yet; the full grant match runs with the first view")
-    assert granted == {("SELECT", rel) for rel in curated}
+    assert NOT_FOR_THE_CHAT <= curated
+    assert granted == {("SELECT", rel) for rel in curated - NOT_FOR_THE_CHAT}
 
 
 @pytest.mark.req("REQ-067")

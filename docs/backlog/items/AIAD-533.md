@@ -2,13 +2,13 @@
 key: AIAD-533
 type: task
 title: Show open, completed and overdue Asana tasks per project as dashboard widgets
-status: in_review
+status: done
 parent: AIAD-488
 labels:
   - backend
   - frontend
   - data
-  - risk:medium
+  - risk:high
 estimate: M
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/456
 ---
@@ -34,3 +34,5 @@ Management sees the Asana work in dashboard widgets: for each Asana project the 
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): Review of b62f19d3: APPROVE. The reviewer raised the risk to risk:high (migration 0069 adds a curated view that relies on RLS). Non-blocking findings 1 to 4 go into AIAD-534 as a follow-up section.
+- 2026-12-23 (main-session): in_review -> done

@@ -1,7 +1,7 @@
 # AIAD-535: Create one dashboard per connected app after its first import, and test that each synced entity has a screen
 
 **Story:** AIAD-41 · **Requirement IDs:** REQ-029, REQ-052, REQ-083, REQ-094 · **Labels:** backend, frontend · **Estimate:** M
-**Risk:** risk:high — Migration 0071 replaces two SECURITY DEFINER functions. `app.ensure_prebuilt_dashboard` is the only way for the worker role to create a dashboard of the system owner, so a change to it is a change to a privilege boundary. The change adds five titles to its list and nothing else. No stored data changes. No personal data. No sign-in change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — Migration 0071 replaces two SECURITY DEFINER functions. `app.ensure_prebuilt_dashboard` is the only way for the worker role to create a dashboard of the system owner, so a change to it is a change to a privilege boundary. The change adds five titles to its list and removes the title 'Capacity and Delivery' of the dashboard that migration 0060 removed; the rest of the function is unchanged. No stored data changes. No personal data. No sign-in change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-531, AIAD-533, AIAD-534 (the metrics of the widgets; migration order: 0071 follows 0070)
 **Branch:** `feat/AIAD-535-app-dashboards` off `development` · **Approx. changed lines:** 400 of code and tests, plus docs
 **Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator; the words are in the notes of REQ-094 in `docs/requirements.md`).
@@ -29,6 +29,12 @@ A user who syncs an app expects a screen for that app. Before this task, the use
 The test lists these stored entities as gaps, each with its reason. A gap is a decision to take later, not a fault of this task.
 - MOCO: `employment` (utilization is deferred), `task`, `budget`, `invoice`, `planned_billing`, `cost_rate` (their metrics are deferred, REQ-019).
 - Jira: `issue_status_change` (no view reads the status changes).
+
+## Follow-ups of the review of PR #457 (AIAD-534)
+The review of PR #457 approved the PR with three findings that do not block. This task fixes them.
+- Migration 0071 revokes SELECT on `curated.v_absence_day` and `curated.v_absence_daily` from `aiad_ai`. The parser check of the chat tools was the only control on these views. The test of REQ-067 names the two views as the exception to "SELECT on each curated relation".
+- The docs name the route that stays open: `aiad_ai` can read `curated.agg_capacity_daily`, and with the MOCO area `employments` on, a weekday without a row can show a day of absence. If the chat may read that table is a decision of the Tech Lead.
+- The text of the chat tool `propose_changes` limits a donut of `absence_days` to the dimension person.
 
 ## Out of scope
 - A project page and a client page across apps (AIAD-536).

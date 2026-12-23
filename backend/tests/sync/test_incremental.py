@@ -496,14 +496,20 @@ async def test_req094_incremental_success_queues_the_app_dashboard_job_once_for_
 @pytest.mark.integration
 @pytest.mark.req("REQ-094")
 async def test_req094_failed_incremental_run_queues_no_seed_job(
-    worker_engine: AsyncEngine, migrated_url: str, source: str
+    worker_engine: AsyncEngine,
+    migrated_url: str,
+    source: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _connector(migrated_url, source)
+    # The source has a dashboard of its own, so a job for it would be queued after a success.
+    monkeypatch.setattr("aiad.dashboards.seed_job.APP_DASHBOARDS", {source: "asana.json"})
     with pytest.raises(Killed):
         await run_incremental(
             worker_engine, TENANT, source, opened(PagedConnector(source, kill_after=2))
         )
     assert _rows(migrated_url, SEEDS) == []
+    assert _rows(migrated_url, APP_SEEDS) == []
 
 
 @pytest.mark.integration
