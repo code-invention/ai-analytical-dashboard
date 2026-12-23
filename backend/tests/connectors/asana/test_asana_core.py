@@ -282,22 +282,24 @@ def test_req098_the_backfill_of_0068_keeps_two_tenants_with_one_project_id_apart
     links = (
         "SELECT w.tenant_id, w.completed, p.tenant_id FROM core.work_item_project l"
         " JOIN core.work_item w ON w.id = l.work_item_id JOIN core.project p ON p.id = l.project_id"
-        " WHERE w.source_id = '5001' ORDER BY 1"
+        " WHERE w.source_id = '5001' AND w.tenant_id IN (:a, :b) ORDER BY 1"
     )
-    try:
-        with owner.begin() as conn:
+    # The backfill reads the tasks of every tenant in the database. The transaction never
+    # commits, so the test leaves no row behind, also not for a tenant of another test.
+    with owner.connect() as conn:
+        transaction = conn.begin()
+        try:
             for tenant, payload in payloads.items():
                 for statement in (*wipe, *seed):
                     conn.execute(text(statement), {"t": tenant, "p": payload})
             for statement in _backfill_of_0068():
                 conn.execute(text(statement))
-            found = [tuple(row) for row in conn.execute(text(links))]
-    finally:
-        with owner.begin() as conn:
-            for tenant in payloads:
-                for statement in wipe:
-                    conn.execute(text(statement), {"t": tenant})
-        owner.dispose()
+            found = [
+                tuple(row) for row in conn.execute(text(links), {"a": TENANT, "b": OTHER_TENANT})
+            ]
+        finally:
+            transaction.rollback()
+    owner.dispose()
     # One work item and one link for each tenant, and each link stays inside its tenant.
     assert found == sorted(
         [(TENANT, True, TENANT), (OTHER_TENANT, False, OTHER_TENANT)], key=lambda row: row[0]
