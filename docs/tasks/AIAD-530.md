@@ -35,6 +35,8 @@ A deal shows the name of its stage. `core.deal.stage` holds the HubSpot stage ID
 - [x] Given two pipelines, then the stage name starts with the name of its pipeline.
 - [x] Given a stage that left `raw.record`, then the next run end clears the stage name of its deals (REQ-009).
 - [x] Given HubSpot answers 403 to the pipelines read, then the run goes on and stores no stage. Given another error, then the run fails.
+- [x] Given HubSpot answers 403 to the pipelines read, then the nightly reconcile leaves the stored stages alone and the delete guard does not stop (REQ-009).
+- [x] Given a stage without a name, then its deals have no stage name. Given a display order outside 0 to 999, then it is not stored.
 - [x] Given the access test, then it does not read the pipelines (REQ-090).
 - [x] Only the names and the display order of a pipeline and its stages are stored (REQ-077).
 - [x] The Data sources page names the new entity "pipeline stage" and "pipeline stages" (REQ-088).

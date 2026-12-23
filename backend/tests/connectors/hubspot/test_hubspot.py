@@ -415,7 +415,10 @@ async def test_req006_a_refused_pipelines_read_does_not_stop_the_run(
     conn, _ = build_with(router, refuse)
     entities = {r.entity for r in await collect(conn)}
     assert entities == {"owner", "company", "deal", "deal_company"}
-    assert (await conn.reconcile())["pipeline_stage"] == frozenset()
+    # A refused list is not an empty list: the reconcile must not take the stages as deleted.
+    listed = await conn.reconcile()
+    assert "pipeline_stage" not in listed
+    assert listed["deal"] == frozenset({"21", "22"})
 
 
 @pytest.mark.req("REQ-006")
@@ -456,6 +459,16 @@ async def test_req090_the_access_test_does_not_read_the_pipelines(
     }
 
 
+_BARE = {
+    "pipeline_id": "p",
+    "pipeline_label": None,
+    "pipeline_position": None,
+    "stage_id": "",
+    "label": None,
+    "position": None,
+}
+
+
 @pytest.mark.req("REQ-077")
 def test_req077_a_pipeline_gives_names_and_order_only_and_skips_bad_rows() -> None:
     assert list(pipeline_stages({**PIPELINE, "archived": True})) == []
@@ -465,7 +478,14 @@ def test_req077_a_pipeline_gives_names_and_order_only_and_skips_bad_rows() -> No
         "id": "p",
         "label": "  ",
         "displayOrder": True,
-        "stages": ["text", {"id": 5}, {"id": "s", "label": 3, "displayOrder": "2", "extra": "x"}],
+        "stages": [
+            "text",
+            {"id": 5},
+            {"id": "s", "label": 3, "displayOrder": "2", "extra": "x"},
+            {"id": "big", "label": "Big", "displayOrder": 1000},
+            {"id": "neg", "label": "Neg", "displayOrder": -1},
+            {"id": "max", "label": "Max", "displayOrder": 999},
+        ],
     }
     assert list(pipeline_stages(odd)) == [
         (
@@ -478,5 +498,9 @@ def test_req077_a_pipeline_gives_names_and_order_only_and_skips_bad_rows() -> No
                 "label": None,
                 "position": None,
             },
-        )
+        ),
+        # A display order outside 0 to 999 gives no position.
+        ("p:big", {**_BARE, "stage_id": "big", "label": "Big"}),
+        ("p:neg", {**_BARE, "stage_id": "neg", "label": "Neg"}),
+        ("p:max", {**_BARE, "stage_id": "max", "label": "Max", "position": 999}),
     ]

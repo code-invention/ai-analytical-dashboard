@@ -45,7 +45,7 @@ The source client (`backend/src/aiad/sync/http.py`) allows GET, plus POST only o
 - HubSpot: `POST /crm/v3/objects/companies/search` and `POST /crm/v3/objects/deals/search`.
 - MOCO, Jira and Asana: GET only.
 
-HubSpot stage names: each run reads `GET /crm/v3/pipelines/deals` in full, before the owners. The access test does not read this path, because the sync works without it. If HubSpot answers 403 (the access does not cover the pipelines), the worker logs `hubspot_pipelines_refused`, the run goes on, and the deals keep the stage ID. Any other error fails the run.
+HubSpot stage names: each run reads `GET /crm/v3/pipelines/deals` in full, before the owners. The access test does not read this path, because the sync works without it. If HubSpot answers 403 (the access does not cover the pipelines), the worker logs `hubspot_pipelines_refused`, the run goes on, and the deals keep the stage ID. Any other error fails the run. After a 403, the nightly reconcile leaves `pipeline_stage` out of its list, so it does not take the stored stages as deleted and the delete guard does not stop the run. If HubSpot lists the stages and a whole pipeline is gone, the delete guard can stop the HubSpot reconcile until an Admin confirms, as for every other entity.
 
 Any other method or path raises `ForbiddenMethodError` before the request is sent. A test records every request and fails on any other write.
 

@@ -502,6 +502,9 @@ async def test_req006_with_two_pipelines_the_stage_name_starts_with_the_pipeline
         _stage("default", "proposal", "Proposal", 1),
         _stage("77", "9001", "Proposal", 0, pipeline_label="Partners", pipeline_position=1),
         _stage("77", "9002", "Signed", None, pipeline_label=None, pipeline_position=None),
+        # A stage without a name gets no name, also not the name of its pipeline.
+        _stage("77", "9003", None, 3, pipeline_label="Partners", pipeline_position=1),
+        _stage("77", "9004", None, 4, pipeline_label=None, pipeline_position=1),
     ]
     deals = [
         _deal("21"),
@@ -509,14 +512,18 @@ async def test_req006_with_two_pipelines_the_stage_name_starts_with_the_pipeline
         _deal("23", pipeline="77", stage="9002"),
         # The same stage ID in another pipeline is another stage.
         _deal("24", pipeline="77", stage="proposal"),
+        _deal("25", pipeline="77", stage="9003"),
+        _deal("26", pipeline="77", stage="9004"),
     ]
     await _page(worker_engine, [*stages, *deals])
-    assert await _label(worker_engine) == 3
+    assert await _label(worker_engine) == 5
     assert _rows(migrated_url, STAGE_OF) == [
         ("21", "Sales: Proposal", 1),
         ("22", "Partners: Proposal", 1000),
         ("23", "Signed", 0),
         ("24", None, None),
+        ("25", None, 1003),
+        ("26", None, 1004),
     ]
 
 
