@@ -2,7 +2,8 @@ import type { SourceFreshness } from '@/api/freshness';
 import type { DashboardWidget } from './api';
 
 // Tech Lead rule (plan §13): Jira and HubSpot widgets show only when /api/freshness lists the connector.
-export const GATED_SOURCES = ['jira', 'hubspot'];
+// The same rule applies to Asana (AIAD-533).
+export const GATED_SOURCES = ['jira', 'hubspot', 'asana'];
 
 interface FreshnessResult {
   isPending: boolean;
