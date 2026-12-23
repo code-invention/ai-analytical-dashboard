@@ -1,0 +1,251 @@
+"""Map HubSpot records (source `hubspot`) from one page into `core` (REQ-006, REQ-016, REQ-077).
+
+Input passes the connector allowlist again, so an unfiltered payload cannot reach `core`. Upserts
+are keyed on (tenant, source, source_id), so a re-run creates no duplicates. An owner becomes a
+person with a `hubspot` identity; the `people.match` job then joins it to the person of another
+source with the same email. An owner that has a person already changes only the email of its
+identity, so HubSpot never renames a person. The company of a deal is set at run end from the
+stored links (`link_deal_companies`), so a link that HubSpot removed leaves `core` too. Runs in
+the worker session, which carries the tenant context (RLS). Logs carry counts only.
+"""
+
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+import structlog
+from sqlalchemy import delete, select, text, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from aiad.connectors.hubspot.connector import SOURCE
+from aiad.connectors.hubspot.mapping import ALLOWLISTS
+from aiad.model.core import Company, Deal, Person, PersonIdentity
+from aiad.sync.contract import RawRecord
+from aiad.sync.raw_writer import filter_payload
+
+logger = structlog.get_logger()
+_KEY = ["tenant_id", "source", "source_id"]
+OPEN, WON, LOST = "open", "won", "lost"
+# The closed stages of the default HubSpot pipeline, for a deal without the closed flags.
+_CLOSED_STAGES = {"closedwon": WON, "closedlost": LOST}
+# `core.deal.name` is NOT NULL, and a deal without a name still counts in the pipeline.
+UNNAMED_DEAL = "Unnamed deal"
+# numeric(14, 2) holds less than this.
+_AMOUNT_LIMIT = Decimal("1e12")
+
+Payload = Mapping[str, Any]
+
+# The company of each deal is the linked company with the lowest ID; a deal without a stored
+# link to a company in `core` has none. One statement for the tenant, so it is idempotent.
+_LINK = text(
+    "WITH link AS ("
+    " SELECT DISTINCT ON (r.payload ->> 'deal_id') r.payload ->> 'deal_id' AS deal, c.id"
+    " FROM raw.record r JOIN core.company c ON c.tenant_id = r.tenant_id"
+    " AND c.source = r.source AND c.source_id = r.payload ->> 'company_id'"
+    " WHERE r.tenant_id = :t AND r.source = :s AND r.entity = 'deal_company'"
+    " ORDER BY r.payload ->> 'deal_id', length(c.source_id), c.source_id)"
+    " UPDATE core.deal d SET company_id = link.id"
+    " FROM core.deal own LEFT JOIN link ON link.deal = own.source_id"
+    " WHERE own.id = d.id AND own.tenant_id = :t AND own.source = :s"
+    " AND d.company_id IS DISTINCT FROM link.id"
+)
+
+
+@dataclass
+class CoreCounts:
+    upserted: int = 0
+    # Owners and companies without a name: the core columns are NOT NULL.
+    skipped: int = 0
+
+
+def _text(payload: Payload, field: str) -> str | None:
+    value = payload.get(field)
+    return (value.strip() or None) if isinstance(value, str) else None
+
+
+def _flag(payload: Payload, field: str) -> bool | None:
+    """HubSpot sends a boolean property as the text `true` or `false`."""
+    value = payload.get(field)
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+        return value.strip().lower() == "true"
+    return None
+
+
+def deal_status(payload: Payload) -> str:
+    """`won`, `lost` or `open`, from the closed flags that HubSpot calculates for every pipeline.
+
+    A payload without the flags (stored before AIAD-289) uses the stage names of the default
+    pipeline, so a closed deal of a custom pipeline counts as open until its next sync.
+    """
+    if _flag(payload, "is_closed_won"):
+        return WON
+    closed = _flag(payload, "is_closed")
+    if closed is None:
+        return _CLOSED_STAGES.get((_text(payload, "stage") or "").lower(), OPEN)
+    return LOST if closed else OPEN
+
+
+def _amount(payload: Payload) -> Decimal | None:
+    value = payload.get("amount")
+    if value is None or isinstance(value, bool) or value == "":
+        return None
+    try:
+        amount = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() and abs(amount) < _AMOUNT_LIMIT else None
+
+
+def _day(payload: Payload, field: str) -> date | None:
+    """The UTC day of a HubSpot time such as 2026-12-15T00:00:00.000Z; a bad value is unknown."""
+    value = payload.get(field)
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return (moment.astimezone(UTC) if moment.tzinfo else moment).date()
+
+
+async def _owner_person(session: AsyncSession, tenant_id: str, source_id: str) -> uuid.UUID | None:
+    found = await session.execute(
+        select(PersonIdentity.person_id).where(
+            PersonIdentity.tenant_id == tenant_id,
+            PersonIdentity.source == SOURCE,
+            PersonIdentity.external_id == source_id,
+        )
+    )
+    return found.scalar_one_or_none()
+
+
+async def _upsert_owner(
+    session: AsyncSession, tenant_id: str, source_id: str, owner: Payload
+) -> bool:
+    """False when the owner is new and has no name and no email."""
+    name, email = _text(owner, "name"), _text(owner, "email")
+    if await _owner_person(session, tenant_id, source_id) is not None:
+        await session.execute(
+            update(PersonIdentity)
+            .where(
+                PersonIdentity.tenant_id == tenant_id,
+                PersonIdentity.source == SOURCE,
+                PersonIdentity.external_id == source_id,
+            )
+            .values(email=email)
+        )
+        return True
+    if name is None and email is None:
+        return False
+    created = await session.execute(
+        insert(Person)
+        .values(tenant_id=tenant_id, name=name or email, email=email)
+        .returning(Person.id)
+    )
+    new_id = created.scalar_one()
+    won = await session.execute(
+        insert(PersonIdentity)
+        .values(
+            tenant_id=tenant_id, person_id=new_id, source=SOURCE, external_id=source_id, email=email
+        )
+        .on_conflict_do_nothing()
+        .returning(PersonIdentity.person_id)
+    )
+    if won.scalar_one_or_none() is None:
+        # A concurrent run created the identity first: its person stays, ours goes.
+        await session.execute(delete(Person).where(Person.id == new_id))
+    return True
+
+
+async def _upsert(
+    session: AsyncSession, model: Any, rows: Sequence[dict[str, Any]], columns: Sequence[str]
+) -> None:
+    if not rows:
+        return
+    stmt = insert(model).values(list(rows))
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=_KEY, set_={c: getattr(stmt.excluded, c) for c in columns}
+        )
+    )
+
+
+async def _people(session: AsyncSession, tenant_id: str, refs: set[str]) -> dict[str, uuid.UUID]:
+    if not refs:
+        return {}
+    query = select(PersonIdentity.external_id, PersonIdentity.person_id).where(
+        PersonIdentity.tenant_id == tenant_id,
+        PersonIdentity.source == SOURCE,
+        PersonIdentity.external_id.in_(refs),
+    )
+    return {k: v for k, v in (await session.execute(query)).all()}
+
+
+async def map_hubspot(
+    session: AsyncSession, tenant_id: str, records: Sequence[RawRecord]
+) -> CoreCounts:
+    """Write one page into core: owners, companies, then deals. Links wait for the run end."""
+    # Keyed by source ID: the last record of a repeated key wins, as in write_raw.
+    items: dict[str, dict[str, dict[str, Any]]] = {e: {} for e in ALLOWLISTS}
+    for record in records:
+        allowlist = ALLOWLISTS.get(record.entity)
+        if allowlist is None:
+            raise ValueError(f"hubspot does not map entity {record.entity!r}")
+        items[record.entity][record.source_id] = filter_payload(allowlist, dict(record.payload))
+
+    counts = CoreCounts()
+    key = {"tenant_id": tenant_id, "source": SOURCE}
+
+    for source_id, owner in items["owner"].items():
+        if await _upsert_owner(session, tenant_id, source_id, owner):
+            counts.upserted += 1
+        else:
+            counts.skipped += 1
+
+    # A company without a name is known by its domain. `client_id` is left alone.
+    company_rows = [
+        {**key, "source_id": i, "name": name}
+        for i, p in items["company"].items()
+        if (name := _text(p, "name") or _text(p, "domain"))
+    ]
+    counts.skipped += len(items["company"]) - len(company_rows)
+    await _upsert(session, Company, company_rows, ["name"])
+
+    owners = {o for p in items["deal"].values() if (o := _text(p, "owner_id"))}
+    people = await _people(session, tenant_id, owners)
+    deal_rows = [
+        {
+            **key,
+            "source_id": i,
+            "name": _text(p, "name") or UNNAMED_DEAL,
+            "pipeline": _text(p, "pipeline"),
+            "stage": _text(p, "stage"),
+            "status": deal_status(p),
+            "amount": _amount(p),
+            "close_date": _day(p, "close_date"),
+            "owner_id": people.get(_text(p, "owner_id") or ""),
+        }
+        for i, p in items["deal"].items()
+    ]
+    deal_columns = ["name", "pipeline", "stage", "status", "amount", "close_date", "owner_id"]
+    await _upsert(session, Deal, deal_rows, deal_columns)
+
+    counts.upserted += len(company_rows) + len(deal_rows)
+    if counts.skipped:
+        logger.info("hubspot_records_skipped", skipped=counts.skipped)
+    return counts
+
+
+async def link_deal_companies(session: AsyncSession, tenant_id: str) -> int:
+    """Set the company of every deal of the tenant from the stored links; once per run.
+
+    Returns the number of deals whose company changed.
+    """
+    result = await session.execute(_LINK, {"t": tenant_id, "s": SOURCE})
+    return int(result.rowcount)  # type: ignore[attr-defined]

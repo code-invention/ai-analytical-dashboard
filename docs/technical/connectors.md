@@ -13,7 +13,7 @@ This page describes every source connector of AIAD on development, including AIA
 | MOCO (`moco`) | `connectors/moco/` | API key (`secret`); base URL | Areas set per tenant. On by default: users, absences, time entries. Off by default: employments, clients, projects, invoices, planned billing, cost rates. | `*.mocoapp.com` |
 | Jira (`jira`) | `connectors/jira/` | Email (`account`); API token (`secret`); base URL. Or a sign-in (section 7; closed) | Selected projects only. The TAL project is never read. Sprints, issues, status changes. Worklogs are never stored. | `*.atlassian.net` |
 | TeamOS, Notion (`notion`) | `connectors/teamos/` | Integration token (`secret`), or a sign-in (section 7; open) | Projects database; optional clients database; shared pages. Excluded pages are skipped. | `api.notion.com` |
-| HubSpot (`hubspot`) | `connectors/hubspot/` | Private app token (`secret`), or a sign-in (section 7; closed) | Owners, companies and deals. On development the records stay in `raw.record`; the core mapping is not built. Contact details are never stored. | `api.hubapi.com` |
+| HubSpot (`hubspot`) | `connectors/hubspot/` | Private app token (`secret`), or a sign-in (section 7; closed) | Owners, companies and deals, in `raw.record` and in `core` (`core.company`, `core.deal`, `core.person_identity`; AIAD-289). Contact details are never stored. | `api.hubapi.com` |
 | Asana (`asana`) | `connectors/asana/` | Personal access token (`secret`), or a sign-in (section 7) | The selected projects of one workspace and their tasks. The task name, the description, the comments and the custom fields are never stored. No user is read. | `app.asana.com` |
 
 The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does not match its allow-list fails before any request. A Jira sign-in access calls the Atlassian gateway `https://api.atlassian.com/ex/jira/<cloudId>` (section 7). The gateway is not in the allow-list, so an Admin cannot enter it as a base URL.
@@ -165,7 +165,7 @@ Every change of access, selection, pause state and first import writes one `admi
 ## 9. Data flow after a sync
 
 1. The connector writes allowlisted fields to `raw.record`.
-2. The core mapping writes the canonical rows in `core` (MOCO, Jira, TeamOS, and the projects of Asana). HubSpot and the Asana tasks stop at `raw.record` on development.
+2. The core mapping writes the canonical rows in `core` (MOCO, Jira, TeamOS, HubSpot, and the projects of Asana). The Asana tasks stop at `raw.record` on development.
 3. The worker refreshes the curated aggregates (`aggregate.refresh`).
 4. The worker indexes changed TeamOS pages (`index.update`). See `knowledge-index.md`.
 
@@ -189,7 +189,6 @@ The api and the worker read `CREDENTIALS_ENCRYPTION_KEY` (S), `NOTION_OAUTH_CLIE
 
 ## 12. Open points
 
-- The HubSpot core mapping is not built. `core.company` and `core.deal` stay empty on development.
 - The sign-in for Jira and HubSpot is closed until the checks with the registered apps (section 7). The values marked (C) in the provider table are not confirmed.
 - The Atlassian app is not shared: only its owner and its contributors can sign in. It is open if AIAD must report the stored Jira account IDs to Atlassian first (`docs/runbook.md`, "Jira: sharing the app").
 - No sync ran against a real Asana workspace yet (AIAD-501).

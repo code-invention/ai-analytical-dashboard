@@ -207,7 +207,9 @@ async def test_req086_moco_default_areas_request_exact_paths_and_map_into_core(
 
 
 @pytest.mark.req("REQ-007")
-@pytest.mark.parametrize(("source", "config"), [("moco", MOCO_CONFIG), ("jira", JIRA_CONFIG)])
+@pytest.mark.parametrize(
+    ("source", "config"), [("moco", MOCO_CONFIG), ("jira", JIRA_CONFIG), ("hubspot", {})]
+)
 async def test_req007_a_successful_run_queues_one_people_match_without_duplicates(
     owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
@@ -249,22 +251,19 @@ async def test_req007_moco_and_jira_runs_queue_one_aggregate_refresh_without_dup
 
 
 @pytest.mark.req("REQ-007")
-@pytest.mark.parametrize(("source", "config"), [("notion", NOTION_CONFIG), ("hubspot", {})])
-async def test_req007_teamos_and_hubspot_runs_queue_no_people_match(
+async def test_req007_a_teamos_run_queues_no_people_match(
     owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
     recorder: CallRecorder,
-    source: str,
-    config: dict[str, Any],
 ) -> None:
-    seed(owner, source, config)
-    await run(worker_engine, "sync.backfill", source)
+    seed(owner, "notion", NOTION_CONFIG)
+    await run(worker_engine, "sync.backfill", "notion")
     assert not rows(owner, JOBS)
 
 
 @pytest.mark.req("REQ-006")
 @pytest.mark.req("REQ-007")
-async def test_req006_a_hubspot_backfill_writes_owner_rows_to_raw(
+async def test_req006_a_hubspot_backfill_writes_owner_rows_to_raw_and_core(
     owner: Engine,
     worker_engine: AsyncEngine,  # noqa: F811
     recorder: CallRecorder,
@@ -273,6 +272,9 @@ async def test_req006_a_hubspot_backfill_writes_owner_rows_to_raw(
     await run(worker_engine, "sync.backfill", "hubspot")
     sql = "SELECT entity, source_id FROM raw.record WHERE tenant_id = :t AND source = 'hubspot'"
     assert [tuple(r) for r in rows(owner, sql)] == [("owner", "1")]
+    # The page hook maps the owner into core in the same run (AIAD-289).
+    sql = "SELECT external_id FROM core.person_identity WHERE tenant_id = :t AND source = 'hubspot'"
+    assert [r[0] for r in rows(owner, sql)] == ["1"]
 
 
 @pytest.mark.req("REQ-070")

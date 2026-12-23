@@ -50,6 +50,8 @@ DEAL = {
         "amount": "12000.50",
         "closedate": "2026-12-15T00:00:00.000Z",
         "hubspot_owner_id": "501",
+        "hs_is_closed": "false",
+        "hs_is_closed_won": "false",
         "description": "free text",
     },
     "associations": {"companies": {"results": [{"id": "11", "type": "deal_to_company"}]}},
@@ -150,6 +152,8 @@ async def test_req006_backfill_stores_owners_companies_deals_and_links(
         "amount": "12000.50",
         "close_date": "2026-12-15T00:00:00.000Z",
         "owner_id": "501",
+        "is_closed": "false",
+        "is_closed_won": "false",
         "updated": STAMP,
     }
     assert [(r.source_id, dict(r.payload)) for r in by_entity["deal_company"]] == [

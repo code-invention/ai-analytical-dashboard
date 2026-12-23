@@ -10,11 +10,32 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 COMPANY_PROPERTIES = ("name", "domain", "industry")
-DEAL_PROPERTIES = ("dealname", "pipeline", "dealstage", "amount", "closedate", "hubspot_owner_id")
+# `hs_is_closed` and `hs_is_closed_won` are calculated by HubSpot for every pipeline, so the status
+# of a deal does not depend on the stage names of a custom pipeline.
+DEAL_PROPERTIES = (
+    "dealname",
+    "pipeline",
+    "dealstage",
+    "amount",
+    "closedate",
+    "hubspot_owner_id",
+    "hs_is_closed",
+    "hs_is_closed_won",
+)
 
 COMPANY_FIELDS = frozenset({"name", "domain", "industry", "updated"})
 DEAL_FIELDS = frozenset(
-    {"name", "pipeline", "stage", "amount", "close_date", "owner_id", "updated"}
+    {
+        "name",
+        "pipeline",
+        "stage",
+        "amount",
+        "close_date",
+        "owner_id",
+        "is_closed",
+        "is_closed_won",
+        "updated",
+    }
 )
 OWNER_FIELDS = frozenset({"name", "email", "archived"})
 DEAL_COMPANY_FIELDS = frozenset({"deal_id", "company_id"})
@@ -50,6 +71,8 @@ def map_deal(raw: Mapping[str, Any]) -> dict[str, Any]:
         "amount": props.get("amount"),
         "close_date": props.get("closedate"),
         "owner_id": props.get("hubspot_owner_id"),
+        "is_closed": props.get("hs_is_closed"),
+        "is_closed_won": props.get("hs_is_closed_won"),
         "updated": raw.get("updatedAt"),
     }
 
