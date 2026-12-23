@@ -137,9 +137,10 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_knowledge_chunk` | View | Chunks, read by `search_knowledge`. | 0022 |
 | `curated.v_client_360_link` | View | Confirmed source links of a client. | 0032 |
 | `curated.v_client_360_hours` | View | Hours of a client. | 0032 |
-| `curated.v_client_360_deal` | View | Deals of a client. | 0032 |
+| `curated.v_client_360_deal` | View | Deals of a client. The stage is the stage name from HubSpot, or the stage ID when AIAD has no name. | 0032, 0072 |
 | `curated.v_client_360_delivery` | View | Delivery data of a client. | 0032 |
 | `curated.v_client_360_teamos` | View | TeamOS project details of a client. | 0032, 0039, 0043 to 0045 |
+| `curated.v_client_360_tasks` | View | One row for each Asana project that links to an AIAD project of a client: the number of open, overdue and completed tasks. Counts and project names only. | 0072 |
 | `curated.v_drill_time_entry` | View | Records behind a widget value, with the names of the person, the teams and the project. | 0050, 0059 |
 | `curated.v_drill_issue` | View | Records behind a widget value. | 0050 |
 | `curated.v_drill_deal` | View | Records behind a widget value. No application code reads it since AIAD-531: the drill-down of a deal metric reads `curated.v_deal`. | 0050 |

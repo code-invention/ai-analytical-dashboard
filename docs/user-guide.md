@@ -396,13 +396,16 @@ The Client 360 page shows the data of one client from the linked sources.
 
 The top card shows the client and its key figures:
 
-- **Linked sources**: one badge for each source that the tenant uses, **Notion**, **Jira** and **HubSpot**.
+- **Linked sources**: one badge for each source that the tenant uses, **Notion**, **Jira**, **HubSpot** and **Asana**.
   A badge shows **linked** when the client has a confirmed link to that source.
   A badge shows **no linked record** when there is no link.
+  The **Asana** badge shows **linked** when an Asana project has a confirmed link to a project of the client (see 9.3).
 - **Projects**: the number of Notion projects of the client, and the number for each status.
 - **People**: the number of persons in the teams of these projects.
 - **Last update**: the date of the latest change of a project, and the name of that project.
 - **Open deals** and **Delivery health**: these figures show when the tenant uses HubSpot and Jira.
+- **Open tasks**: the number of open Asana tasks in the linked Asana projects, and the number of overdue tasks.
+  This figure shows when the tenant uses Asana.
 
 The page has no MOCO part.
 MOCO data for this release covers time entries only, and a time entry has no client.
@@ -420,8 +423,14 @@ Below the top card, the page shows these parts:
     A long text shows its first five lines. Select **Show more** to read all of it, and **Show less** to shorten it again.
   - The table **Team** with the columns **Role**, **Name** and **Responsibilities**.
 - **Open deals (HubSpot)**: the open deals with the columns **Deal**, **Stage**, **Amount** and **Close date**.
+  The column **Stage** shows the name of the stage in HubSpot.
+  If AIAD has no name for a stage, the column shows the ID of the stage.
   If a deal has no amount, the page shows **No amounts set**.
 - **Jira delivery health**: the Jira projects of the client, with the columns **Project**, **Open issues**, **Overdue**, **Overdue share**, **Sprint completion** and **Open bugs**.
+- **Asana tasks**: the Asana projects that link to a project of the client, with the columns **Project**, **Open tasks**, **Overdue** and **Completed**.
+  This part shows when the tenant uses Asana.
+  It shows counts only. AIAD does not store the name of a task or the name of its assignee.
+  A task of two linked Asana projects counts in each project.
 
 If a source has no link, the page shows **No linked record**.
 Only an Admin can confirm a link (see 9.2).
