@@ -78,7 +78,7 @@ def test_req029_snapshot_metrics_have_their_own_view_and_flag_global_filters() -
     compiled = compile_query(query, T, GlobalFilters())
     assert "curated.v_delivery_health" in compiled.sql
     assert compiled.notes == []
-    assert "curated.v_pipeline" in compile_query(WidgetQuery(metric="pipeline"), T).sql
+    assert "curated.v_deal" in compile_query(WidgetQuery(metric="pipeline"), T).sql
     flagged = compile_query(query, T, GlobalFilters(date(2026, 1, 1), None, (UUID(int=1),)))
     assert flagged.notes == ["filter_not_applicable:date", "filter_not_applicable:client"]
 
@@ -87,7 +87,9 @@ def test_req029_snapshot_metrics_have_their_own_view_and_flag_global_filters() -
 def test_req031_delivery_health_groups_by_project_and_only_by_project() -> None:
     compiled = compile_query(WidgetQuery(metric="delivery_health", dimensions=["project"]), T)
     # The name of the project is the first column; the ID is the row key after the columns.
-    assert "COALESCE(max(project_name), CAST(project_id AS text)) AS project" in compiled.sql
+    name = "COALESCE(max(project_name), CAST(project_id AS text), 'No project') AS project"
+    assert name in compiled.sql
+    assert not compiled.ranked
     assert "GROUP BY project_id ORDER BY 1, project_id" in compiled.sql
     assert compiled.row_key
     assert compiled.columns[0] == {"name": "project", "type": "string"}
@@ -110,7 +112,7 @@ def test_req031_delivery_health_groups_by_project_and_only_by_project() -> None:
 @pytest.mark.parametrize(
     "fields",
     [
-        {"dimensions": ["person"]},
+        {"dimensions": ["team"]},
         {"filters": {"client": "x"}},
         {"time_range": "2026-01"},
     ],

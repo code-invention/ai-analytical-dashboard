@@ -350,6 +350,11 @@ def test_req024_a_spec_whose_query_fits_its_type_passes(
             {"metric": "delivery_health", "dimensions": ["project"]},
             "metric delivery_health has no parts of one total",
         ),
+        (
+            "donut",
+            {"metric": "deals_by_status", "dimensions": ["person"]},
+            "metric deals_by_status has no parts of one total",
+        ),
     ],
 )
 def test_req024_a_spec_whose_query_does_not_fit_its_type_is_rejected(
@@ -357,3 +362,38 @@ def test_req024_a_spec_whose_query_does_not_fit_its_type_is_rejected(
 ) -> None:
     with pytest.raises(CompileError, match=problem):
         check_spec(_spec(kind, query))
+
+
+@pytest.mark.req("REQ-019")
+@pytest.mark.req("REQ-024")
+def test_req019_a_deal_metric_counts_its_rows_and_groups_by_stage_in_pipeline_order() -> None:
+    compiled = compile_query(WidgetQuery(metric="open_deals", dimensions=["stage"]), T)
+    assert compiled.sql == (
+        "SELECT COALESCE(max(stage_name), CAST(stage_id AS text), 'No stage') AS stage,"
+        " count(*) AS open_deals, stage_id, min(stage_position) AS position"
+        " FROM curated.v_deal WHERE tenant_id = :tenant_id AND status = 'open'"
+        " GROUP BY stage_id ORDER BY min(stage_position), 1, stage_id"
+    )
+    assert compiled.params == {"tenant_id": T}
+    assert (compiled.row_key, compiled.ranked) == (True, True)
+
+    total = compile_query(WidgetQuery(metric="open_deal_value"), T)
+    assert total.sql == (
+        "SELECT COALESCE(sum(amount), 0) AS open_deal_value FROM curated.v_deal"
+        " WHERE tenant_id = :tenant_id AND status = 'open'"
+    )
+    assert (total.row_key, total.ranked) == (False, False)
+
+
+@pytest.mark.req("REQ-024")
+def test_req024_a_deal_metric_groups_by_stage_or_owner_only_and_an_owner_has_no_rank() -> None:
+    by_owner = compile_query(WidgetQuery(metric="deals_by_status", dimensions=["person"]), T)
+    assert by_owner.row_key and not by_owner.ranked
+    assert "position" not in by_owner.sql
+    assert "GROUP BY person_id ORDER BY 1, person_id" in by_owner.sql
+    assert "status = 'open'" in by_owner.sql and "WHERE tenant_id = :tenant_id GROUP" in by_owner.sql
+    for metric in ("pipeline", "open_deals", "open_deal_value", "deals_by_status"):
+        with pytest.raises(CompileError, match=f"metric {metric} takes stage or person only"):
+            compile_query(WidgetQuery(metric=metric, dimensions=["client"]), T)
+    # The deals of the stages are parts of all deals, so a donut can show them.
+    check_spec(_spec("donut", {"metric": "pipeline", "dimensions": ["stage"]}))

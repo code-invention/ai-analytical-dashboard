@@ -7,7 +7,9 @@ does not alias every column (a dimension is `dimension_id`). The filter
 is a bound `ILIKE` pattern with `%`, `_` and backslash escaped.
 
 Order: the sort column in the database order (numbers as numbers, text by the database
-collation, NULLs last in both directions), then every result column ascending. The tie-breaker
+collation, NULLs last in both directions), then every result column ascending. A ranked result
+without a sort starts with its position column (the last hidden column) in place of a sort
+column. The tie-breaker
 makes the order total, so two pages never show a row twice or skip one. It can differ from
 the natural order of `table_rules.py`, which the export still uses.
 """
@@ -44,12 +46,14 @@ def build(
     sort: tuple[str, Literal["asc", "desc"]] | None = None,
     needle: str = "",
     hidden: int = 0,
+    ranked: bool = False,
 ) -> PageQuery:
     """One row per result row: `total_rows`, the columns, then a flag that is null for the
     placeholder row of an empty page (the total still comes back).
 
     The last `hidden` columns come back with the row, but the table does not show them (the key
-    of a row), so the text filter does not read them."""
+    of a row), so the text filter does not read them. `ranked`: the last column is the position
+    of the row, and it leads the order when the request gives no sort."""
     ids = [f"c{n}" for n in range(len(names))]
     cols = ", ".join(ids)
     where = ""
@@ -65,6 +69,8 @@ def build(
         order.insert(
             0, f"{ids[names.index(column)]} {'DESC' if direction == 'desc' else 'ASC'} NULLS LAST"
         )
+    elif ranked:
+        order.insert(0, f"{ids[-1]} ASC NULLS LAST")
     bound["pg_limit"], bound["pg_offset"] = page_size, (page - 1) * page_size
     statement = (
         f"WITH r({cols}) AS ({sql}), f AS (SELECT {cols} FROM r{where})"  # noqa: S608

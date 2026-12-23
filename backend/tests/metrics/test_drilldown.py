@@ -57,12 +57,12 @@ INSERT INTO core.issue (tenant_id, source, source_id, project_id, sprint_id, iss
   (:t, 'jira', 'i4', '{P1}', NULL, 'P1-4', 'bug', 'Open', '2026-02-10', NULL);
 INSERT INTO core.company (id, tenant_id, source, source_id, name, client_id)
   VALUES ('{CO}', :t, 'hubspot', 'co1', 'Synthetic Company', '{C}');
-INSERT INTO core.deal (tenant_id, source, source_id, company_id, name, pipeline, stage, status,
-  amount) VALUES
-  (:t, 'hubspot', 'd1', '{CO}', 'Deal 1', 'sales', 'qualified', 'open', 1000),
-  (:t, 'hubspot', 'd2', '{CO}', 'Deal 2', 'sales', 'qualified', 'open', 500),
-  (:t, 'hubspot', 'd3', '{CO}', 'Deal 3', 'sales', 'won', 'won', 2000),
-  (:t, 'hubspot', 'd4', NULL, 'Deal 4', 'sales', 'qualified', 'open', 300)
+INSERT INTO core.deal (tenant_id, source, source_id, company_id, owner_id, name, pipeline, stage,
+  stage_label, stage_position, status, amount) VALUES
+  (:t, 'hubspot', 'd1', '{CO}', '{A}', 'Deal 1', 'sales', 'qualified', 'Qualified', 1, 'open', 1000),
+  (:t, 'hubspot', 'd2', '{CO}', '{A}', 'Deal 2', 'sales', 'qualified', 'Qualified', 1, 'open', 500),
+  (:t, 'hubspot', 'd3', '{CO}', '{B}', 'Deal 3', 'sales', 'won', 'Closed won', 2, 'won', 2000),
+  (:t, 'hubspot', 'd4', NULL, NULL, 'Deal 4', 'sales', 'zero', 'Zero stage', 0, 'open', 300)
 """
 # Another tenant with one record of each kind.
 _SEED_OTHER = """
@@ -264,7 +264,103 @@ async def test_req028_deals_match_the_pipeline_kpi(client: httpx.AsyncClient) ->
 
     assert [row[0] for row in await _kpi(client, query, {})] == [len(records)]
     assert sorted(r["deal_name"] for r in records) == ["Deal 1", "Deal 2", "Deal 3", "Deal 4"]
-    assert sum(r["client_id"] == C for r in records) == 3
+    assert sum(r["company_name"] == "Synthetic Company" for r in records) == 3
+    # A deal shows names and no ID.
+    assert list(records[0]) == [
+        "deal_name",
+        "stage_name",
+        "status",
+        "amount",
+        "close_date",
+        "owner_name",
+        "company_name",
+    ]
+
+
+@pytest.mark.req("REQ-019")
+@pytest.mark.req("REQ-024")
+async def test_req019_open_deals_and_their_value_per_stage_keep_the_pipeline_order(
+    client: httpx.AsyncClient,
+) -> None:
+    per_stage = await _result(client, {"metric": "open_deals", "dimensions": ["stage"]}, {})
+
+    assert per_stage["columns"] == [
+        {"name": "stage", "type": "string"},
+        {"name": "open_deals", "type": "number"},
+    ]
+    # The order of the pipeline, not of the alphabet; the won deal is not open.
+    assert per_stage["rows"] == [["Zero stage", 1], ["Qualified", 2]]
+    assert all(per_stage["rowKeys"])
+    value = await _kpi(client, {"metric": "open_deal_value", "dimensions": ["stage"]}, {})
+    assert value == [["Zero stage", 300], ["Qualified", 1500]]
+    assert await _kpi(client, {"metric": "open_deals"}, {}) == [[3]]
+    assert await _kpi(client, {"metric": "open_deal_value"}, {}) == [[1800]]
+    assert await _kpi(client, {"metric": "pipeline", "dimensions": ["stage"]}, {}) == [
+        ["Zero stage", 1],
+        ["Qualified", 2],
+        ["Closed won", 1],
+    ]
+
+
+@pytest.mark.req("REQ-025")
+async def test_req025_a_table_sort_replaces_the_pipeline_order(client: httpx.AsyncClient) -> None:
+    item = {
+        "widgetId": "w",
+        "query": {"metric": "open_deals", "dimensions": ["stage"]},
+        "table": {"page": 1, "pageSize": 10, "sort": {"column": "open_deals", "direction": "desc"}},
+    }
+    paged = {**item, "table": {"page": 1, "pageSize": 10}}
+
+    response = await client.post("/api/query", json={"items": [item, {**paged, "widgetId": "p"}]})
+
+    sorted_rows, pipeline_rows = (r["rows"] for r in response.json()["results"])
+    assert sorted_rows == [["Qualified", 2], ["Zero stage", 1]]
+    assert pipeline_rows == [["Zero stage", 1], ["Qualified", 2]]
+
+
+@pytest.mark.req("REQ-019")
+async def test_req019_deals_per_owner_show_the_person_name_and_the_four_figures(
+    client: httpx.AsyncClient,
+) -> None:
+    result = await _result(client, {"metric": "deals_by_status", "dimensions": ["person"]}, {})
+
+    assert [c["name"] for c in result["columns"]] == [
+        "person",
+        "open_deals",
+        "won_deals",
+        "lost_deals",
+        "open_deal_value",
+    ]
+    assert result["rows"] == [
+        ["No person", 1, 0, 0, 300],
+        ["Person A", 2, 0, 0, 1500],
+        ["Person B", 0, 1, 0, 0],
+    ]
+    assert result["rowKeys"] == [None, A, B]
+
+
+@pytest.mark.req("REQ-028")
+async def test_req028_the_deals_of_a_stage_and_of_an_owner_match_the_widget_value(
+    client: httpx.AsyncClient,
+) -> None:
+    query = {"metric": "open_deals", "dimensions": ["stage"]}
+    result = await _result(client, query, {})
+    qualified = result["rowKeys"][1]
+
+    of_stage = _records(await _drill(client, query, qualified))
+    all_open = _records(await _drill(client, {"metric": "open_deal_value"}))
+    of_owner = _records(
+        await _drill(client, {"metric": "deals_by_status", "dimensions": ["person"]}, B)
+    )
+
+    assert [(r["deal_name"], r["stage_name"], r["owner_name"]) for r in of_stage] == [
+        ("Deal 1", "Qualified", "Person A"),
+        ("Deal 2", "Qualified", "Person A"),
+    ]
+    assert len(of_stage) == result["rows"][1][1]
+    assert sorted(r["deal_name"] for r in all_open) == ["Deal 1", "Deal 2", "Deal 4"]
+    assert sum(r["amount"] for r in all_open) == 1800
+    assert [(r["deal_name"], r["status"]) for r in of_owner] == [("Deal 3", "won")]
 
 
 @pytest.mark.req("REQ-028")

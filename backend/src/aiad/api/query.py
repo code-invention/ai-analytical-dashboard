@@ -158,11 +158,12 @@ async def run_queries(
     results = []
     for item, c in zip(batch.items, compiled, strict=True):
         # The key column travels through the paging as a last column and leaves the rows below.
-        names = [col["name"] for col in c.columns] + (["row_key"] if c.row_key else [])
-        hidden = 1 if c.row_key else 0
+        extra = (["row_key"] if c.row_key else []) + (["position"] if c.ranked else [])
+        names = [col["name"] for col in c.columns] + extra
+        hidden = len(extra)
         t = item.table
         if t is None:
-            paged = table_page.build(c.sql, c.params, names, hidden=hidden)
+            paged = table_page.build(c.sql, c.params, names, hidden=hidden, ranked=c.ranked)
         else:
             order = (t.sort.column, t.sort.direction) if t.sort else None
             paged = table_page.build(
@@ -174,8 +175,11 @@ async def run_queries(
                 sort=order,
                 needle=t.filter,
                 hidden=hidden,
+                ranked=c.ranked,
             )
         total, rows = table_page.split((await session.execute(paged.statement, paged.params)).all())
+        if c.ranked:
+            rows = [row[:-1] for row in rows]
         row_keys = [row.pop() for row in rows] if c.row_key else None
         if c.dataset is not None and (found := by_id.get(c.dataset)) is not None:
             results.append(_dataset_result(item.widgetId, c, rows, total, t is None, found))

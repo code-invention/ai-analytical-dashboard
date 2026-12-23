@@ -29,9 +29,11 @@ OpenSession = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 DESCRIPTION = (
     "Read one metric (hours = all hours logged, billable_ratio), optionally grouped by"
     " one dimension (person, team, client, project) and limited by dimension ids (when the user"
-    " gives a name, get the id from resolve_entity first). A grouped row starts with the name of"
-    " the dimension value and ends with its id. Returns the rows and the freshness of each"
-    " source. period is YYYY-MM or YYYY-MM/YYYY-MM."
+    " gives a name, get the id from resolve_entity first). The HubSpot deal metrics (pipeline ="
+    " all deals, open_deals, open_deal_value, deals_by_status) show the state of now: they take"
+    " no period and no filter, and group by stage or by person (the deal owner). A grouped row"
+    " starts with the name of the dimension value and ends with its id. Returns the rows and"
+    " the freshness of each source. period is YYYY-MM or YYYY-MM/YYYY-MM."
 )
 
 
@@ -100,10 +102,12 @@ async def get_metric(
     columns = list(compiled.columns)
     if compiled.row_key:
         columns.append({"name": f"{columns[0]['name']}_id", "type": "uuid"})
+    # The position column of a ranked result gave the order of the rows; the model needs no more.
+    width = len(columns)
     return {
         "metric": compiled.metric,
         "columns": columns,
-        "rows": jsonable_encoder([list(r) for r in rows]),
+        "rows": jsonable_encoder([list(r)[:width] for r in rows]),
         "freshness": freshness,
         "filterNotes": compiled.notes,
     }

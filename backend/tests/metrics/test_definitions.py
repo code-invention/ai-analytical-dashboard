@@ -41,7 +41,14 @@ def _client(roles: tuple[str, ...]) -> httpx.AsyncClient:
 
 @pytest.mark.req("REQ-019")
 def test_req019_list_holds_only_metrics_that_aiad_calculates() -> None:
-    assert [d.key for d in DEFINITIONS] == ["hours", "pipeline", "delivery_health"]
+    assert [d.key for d in DEFINITIONS] == [
+        "hours",
+        "pipeline",
+        "open_deals",
+        "open_deal_value",
+        "deals_by_status",
+        "delivery_health",
+    ]
     for definition in DEFINITIONS:
         assert METRICS[definition.key].sources == (definition.source,)
 
@@ -62,8 +69,15 @@ async def test_req020_admin_and_management_read_title_source_and_text(
 
     assert response.status_code == 200
     body = response.json()
-    assert [m["title"] for m in body] == ["Hours", "Deals", "Delivery health"]
-    assert [m["source"] for m in body] == ["moco", "hubspot", "jira"]
+    assert [m["title"] for m in body] == [
+        "Hours",
+        "Deals",
+        "Open deals",
+        "Open deal value",
+        "Deals by status",
+        "Delivery health",
+    ]
+    assert [m["source"] for m in body] == ["moco", *["hubspot"] * 4, "jira"]
     # No draft, no version and no approver: the approval step is gone.
     assert all(set(m) == {"key", "title", "source", "definitionText"} for m in body)
     assert body[0]["definitionText"].startswith("All hours that people logged in MOCO")
