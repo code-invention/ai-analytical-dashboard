@@ -62,6 +62,20 @@ DEFINITIONS = (
         " deals, and the sum of the amounts of the open deals.",
     ),
     Definition(
+        "absence_days",
+        "Absence days",
+        "moco",
+        "The number of days on which a person is absent in MOCO, in the period of the"
+        " dashboard. A day with an absence of half a day counts as one day. AIAD stores the"
+        " dates only, and no reason of an absence.",
+    ),
+    Definition(
+        "notion_projects",
+        "Notion projects",
+        "notion",
+        "The number of projects in the Notion projects database, in every status.",
+    ),
+    Definition(
         "open_tasks",
         "Open tasks",
         "asana",

@@ -50,6 +50,9 @@ SCHEMA = "curated"
 # Uploaded rows reach the model only through the query_dataset tool, whose results stay out of
 # the audit summaries (REQ-049). The name check holds for a qualified and an unqualified name.
 BLOCKED_VIEWS = frozenset({"v_dataset_rows", "v_dataset"})
+# Absence days per person: a dashboard widget shows them to Management, and the chat model does
+# not read them (AIAD-534). The Tech Lead decides if the chat may.
+PRIVATE_VIEWS = frozenset({"v_absence_day", "v_absence_daily"})
 MAX_SQL_LENGTH = 10_000  # also keeps the parser away from the recursion limit
 
 
@@ -99,6 +102,8 @@ def _check_table(table: exp.Table) -> None:
         return  # a table function; the function check covers it
     if table.name.lower() in BLOCKED_VIEWS:
         raise SqlRejectedError("uploaded datasets are read with the query_dataset tool")
+    if table.name.lower() in PRIVATE_VIEWS:
+        raise SqlRejectedError("absence days are not available in the chat; a widget shows them")
     if table.args.get("catalog") or (table.db and table.db.lower() != SCHEMA):
         raise SqlRejectedError(f"only schema {SCHEMA} is allowed")
     # An unqualified pg_* name would resolve in pg_catalog through the implicit search path.

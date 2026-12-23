@@ -23,6 +23,11 @@ it('[REQ-033] a Jira or HubSpot widget is hidden unless its connector is listed'
   expect(hiddenByConnector({ sources: ['hubspot'] }, settled('hubspot'))).toBe(false);
 });
 
+it('[REQ-033] a Notion widget is hidden unless the Notion connector is listed', () => {
+  expect(hiddenByConnector({ sources: ['notion'] }, settled('moco'))).toBe(true);
+  expect(hiddenByConnector({ sources: ['notion'] }, settled('notion'))).toBe(false);
+});
+
 it('[REQ-033] an Asana widget is hidden unless the Asana connector is listed', () => {
   expect(hiddenByConnector({ sources: ['asana'] }, settled('moco', 'jira'))).toBe(true);
   expect(hiddenByConnector({ sources: ['asana'] }, pending)).toBe(true);

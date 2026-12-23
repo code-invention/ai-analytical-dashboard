@@ -12,6 +12,7 @@ describe('table cell format', () => {
     expect(formatCell('open_deal_value', 1250000)).toBe('1,250,000');
     expect(formatCell('won_deals', 1200)).toBe('1,200');
     expect(formatCell('open_tasks', 2400)).toBe('2,400');
+    expect(formatCell('absence_days', 1250)).toBe('1,250');
     // A number of an uploaded file can be a year or a code.
     expect(formatCell('year', 2026)).toBe(2026);
     expect(formatCell(undefined, 2026)).toBe(2026);

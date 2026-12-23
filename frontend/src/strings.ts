@@ -96,6 +96,8 @@ const COLUMN_LABELS: Record<string, string> = {
   open_tasks: 'Open tasks',
   overdue_tasks: 'Overdue tasks',
   completed_tasks: 'Completed tasks',
+  absence_days: 'Absence days',
+  projects: 'Projects',
   person: 'Person',
   team: 'Team',
   client: 'Client',
@@ -125,6 +127,10 @@ const COLUMN_LABELS: Record<string, string> = {
   currency: 'Currency',
   close_date: 'Close date',
   client_id: 'Client',
+  day: 'Date',
+  status_name: 'Status',
+  client_name: 'Client',
+  start_date: 'Start date',
 };
 export const columnLabel = (name: string) => COLUMN_LABELS[name] ?? name;
 

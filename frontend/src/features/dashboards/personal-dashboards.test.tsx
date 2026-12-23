@@ -209,6 +209,9 @@ it('[REQ-033] a new dashboard starts with the selected ready widgets, placed sid
     'Hours per teamBar chart',
     'Hours per personBar chart',
     'Hours per projectBar chart',
+    'Absence daysKPI',
+    'Absence days per personBar chart',
+    'Absence days per teamBar chart',
   ]);
   expect((await axe(dialog, { rules: { region: { enabled: false } } })).violations).toEqual([]);
   await userEvent.click(within(dialog).getByRole('checkbox', { name: /^Hours per team/ }));

@@ -7,7 +7,7 @@ import { IconTile } from '@/components/ui/icon-tile';
 import { SourceLogo } from '@/features/data-sources/SourceLogo';
 import { dashboardStrings as s } from '@/strings';
 import { useDashboards, useStartDashboard } from './api';
-import { availableCatalog, CATALOG_SOURCES } from './catalog';
+import { availableCatalog, CATALOG_SOURCES, logoSource } from './catalog';
 import { Dialog, dialogFooter } from './Dialog';
 import { catalogStrings as cs, listStrings as l } from './strings';
 
@@ -120,7 +120,7 @@ export function NewDashboardDialog({ onClose }: { onClose: () => void }) {
                   return (
                     <fieldset key={source}>
                       <legend className="flex items-center gap-2 font-mono text-overline uppercase text-text-muted">
-                        <SourceLogo source={source} size="sm" />
+                        <SourceLogo source={logoSource(source)} size="sm" />
                         {cs.sources[source]}
                       </legend>
                       <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">

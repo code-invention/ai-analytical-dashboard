@@ -15,10 +15,12 @@ const COUNT_COLUMNS = new Set([
   'open_tasks',
   'overdue_tasks',
   'completed_tasks',
+  'absence_days',
+  'projects',
   'amount',
 ]);
 // Dimensions that name a person, a team, a project or a client: the name gets its initials next to it.
-const NAMED_COLUMNS = new Set(['person', 'team', 'project', 'client', 'person_name', 'project_name', 'owner_name']);
+const NAMED_COLUMNS = new Set(['person', 'team', 'project', 'client', 'person_name', 'project_name', 'owner_name', 'client_name']);
 
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });

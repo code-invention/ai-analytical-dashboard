@@ -33,7 +33,8 @@ DESCRIPTION = (
     " all deals, open_deals, open_deal_value, deals_by_status) show the state of now: they take"
     " no period and no filter, and group by stage or by person (the deal owner). The Asana"
     " task metrics (open_tasks, overdue_tasks, task_status) are also the state of now and"
-    " group by project. A grouped row"
+    " group by project, and notion_projects (the TeamOS projects) groups by client or by status."
+    " A grouped row"
     " starts with the name of the dimension value and ends with its id. Returns the rows and"
     " the freshness of each source. period is YYYY-MM or YYYY-MM/YYYY-MM."
 )
@@ -94,6 +95,8 @@ async def get_metric(
         return {"error": f"Query not allowed: {error}"}
 
     definition = METRICS[compiled.metric]
+    if not definition.chat:
+        return {"error": f"Query not allowed: {metric} is not available in the chat"}
     freshness = await _freshness(session, tenant_id, definition.sources, now or datetime.now(UTC))
 
     # The savepoint undoes the role switch if the query fails and the caller keeps the session.
