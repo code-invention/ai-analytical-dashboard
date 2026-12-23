@@ -3,7 +3,7 @@ key: AIAD-504
 type: task
 title: "External: register the HubSpot app and set its app secrets in each
   environment (Tech Lead and IT Operations)"
-status: backlog
+status: in_progress
 parent: AIAD-362
 labels:
   - devops
@@ -27,3 +27,5 @@ Brief: [docs/tasks/AIAD-504.md](../../tasks/AIAD-504.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-22 (main-session): backlog -> in_progress
+- 2026-12-22 (main-session): 2026-12-22: the Tech Lead registered the HubSpot app with the HubSpot command-line tool (project with private distribution and OAuth, the four scopes, the Dev redirect URL); the main session ran the upload after the Tech Lead's sign-in. Open: the three HUBSPOT_OAUTH settings on Dev, and the three names in deploy/.env.example (person only).

@@ -1,7 +1,8 @@
 """HubSpot sign-in through the API: start, callback and the connection test (AIAD-505).
 
-The token endpoint is a fake (httpx mock transport), HubSpot is a respx mock, and the provider
-entry is enabled by the test. All values are synthetic. These tests need the database.
+The token endpoint is a fake (httpx mock transport) and HubSpot is a respx mock. The provider
+entry is enabled in the table (ADR-009, note of 2026-12-22). All values are synthetic.
+These tests need the database.
 """
 
 import json
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from admin.test_credentials import KEY, A, _client, _stored
 from admin.test_notion_oauth import ACCESS, CODE, REFRESH, web_session
-from admin.test_oauth_routes import VERIFIER_SQL, _app, _callback, _enable, _settings, _start
+from admin.test_oauth_routes import VERIFIER_SQL, _app, _callback, _settings, _start
 from aiad.sync.credentials import parse_key, unseal
 from aiad.sync.oauth_tokens import OAuthClient
 
@@ -31,9 +32,7 @@ async def test_req097_start_for_hubspot_asks_for_the_four_scopes_without_pkce(
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "hubspot")
     location = await _start(_app(app_engine, _settings("hubspot")), "hubspot")
     assert (location.host, location.path) == ("app.hubspot.com", "/oauth/authorize")
     assert location.params["scope"] == SCOPES
@@ -49,9 +48,7 @@ async def test_req097_an_approved_hubspot_sign_in_stores_sealed_tokens_and_the_t
     app_engine: AsyncEngine,
     migrated_url: str,
     web_session: None,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _enable(monkeypatch, "hubspot")
     bodies: list[str] = []
 
     def token_endpoint(request: httpx.Request) -> httpx.Response:

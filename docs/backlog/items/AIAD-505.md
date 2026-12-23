@@ -10,7 +10,7 @@ labels:
   - frontend
   - risk:high
 estimate: M
-pr: https://github.com/code-invention/ai-analytical-dashboard/pull/433
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/449
 ---
 ## Goal
 An Admin connects HubSpot with "Connect with HubSpot". The sync of owners, companies and deals works with the OAuth access. The agent lookup answers "The source is not available." for an OAuth access. The values marked (C) for HubSpot are confirmed.
@@ -47,3 +47,5 @@ Brief: [docs/tasks/AIAD-505.md](../../tasks/AIAD-505.md) · Requirements: REQ-09
 - 2026-12-17 (orchestrator): in_progress -> in_review
 - 2026-12-17 (orchestrator): Backend part built in PR 433 against a fake HubSpot. The provider entry stays closed (enabled = False). Open: the checks with the registered app (AIAD-504) and the frontend part. A replacement tells the Admin where to remove the old connection, because HubSpot has no confirmed revoke call (ADR-009 item 10).
 - 2026-12-17 (orchestrator): The frontend part is in the pull request of AIAD-508: tests for the HubSpot sign-in texts. The item stays in_review until the check with the registered HubSpot app (AIAD-504).
+- 2026-12-22 (main-session): Tech Lead decision 2026-12-22: open the HubSpot sign-in like Asana, before the check with the registered app (ADR-009, note of 2026-12-22). PR switches enabled to True; the check on Dev follows when the settings are on Dev. If it fails, the flag goes back to False.
+- 2026-12-22 (main-session): PR #449 (branch feat/AIAD-505-switch-on-hubspot-signin): switch-on only; Bot APPROVE on 1944e7d3. The item stays in_review after the merge: open are the Dev check with the registered app (the (C) values: PKCE, token rotation, revoke call, token host), the help text with the HubSpot role label, a sync longer than 30 minutes with OAuth, screenshots and axe checks.
