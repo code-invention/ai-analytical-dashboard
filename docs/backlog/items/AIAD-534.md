@@ -2,7 +2,7 @@
 key: AIAD-534
 type: task
 title: Show MOCO absences and TeamOS projects as dashboard widgets
-status: in_progress
+status: in_review
 parent: AIAD-31
 labels:
   - backend
@@ -10,6 +10,7 @@ labels:
   - data
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/457
 ---
 ## Goal
 Management sees two more kinds of stored data in dashboard widgets. MOCO absences: the absence days for each person and team in the period of the dashboard. TeamOS projects: the number of projects, and the projects for each client. Today AIAD stores both and shows neither in a widget.
@@ -32,3 +33,4 @@ Management sees two more kinds of stored data in dashboard widgets. MOCO absence
 ## Log
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
