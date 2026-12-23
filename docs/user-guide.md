@@ -351,7 +351,7 @@ The table lists these metrics:
 | Open deals | HubSpot | The number of HubSpot deals that are not closed. HubSpot decides when a deal is closed: its stage is a won stage or a lost stage. A chart shows the stages in the order of the pipeline. |
 | Open deal value | HubSpot | The sum of the amounts of all open HubSpot deals. A deal without an amount adds nothing. Amounts in different currencies are added as they are. |
 | Deals by status | HubSpot | Four figures for each deal owner or stage: the open deals, the won deals, the lost deals, and the sum of the amounts of the open deals. |
-| Open tasks | Asana | The number of Asana tasks that are not completed, in the selected Asana projects. A task of two projects counts in each project, and once in the total. |
+| Open tasks | Asana | The number of Asana tasks that are not completed. A task of two projects counts in each project, and once in the total. |
 | Overdue tasks | Asana | The number of open Asana tasks with a due date before today. |
 | Tasks by status | Asana | Three figures for each Asana project: the open tasks, the overdue tasks and the completed tasks. The completed tasks start 24 months before the first import. |
 | Delivery health | Jira | Three figures for each Jira project: the overdue share, the sprint completion and the open bugs. |

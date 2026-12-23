@@ -176,6 +176,39 @@ async def test_req028_the_records_of_a_project_are_its_tasks_without_a_name(
     ]
 
 
+@pytest.mark.req("REQ-019")
+def test_req019_a_task_due_today_in_berlin_is_not_overdue_and_one_due_yesterday_is(
+    task_db: str,
+) -> None:
+    engine = create_engine(task_db)
+    today = "(now() AT TIME ZONE 'Europe/Berlin')::date"
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.work_item (tenant_id, source, source_id, completed, due_date)"  # noqa: S608
+                f" VALUES (:t, 'asana', 'due-today', false, {today}),"
+                f" (:t, 'asana', 'due-yesterday', false, {today} - 1),"
+                f" (:t, 'asana', 'done-yesterday', true, {today} - 1)"
+            ),
+            {"t": T},
+        )
+    with engine.connect() as conn:
+        _as_role(conn, "aiad_app", T, "management")
+        rows = conn.execute(
+            text(
+                f"SELECT due_date = {today} AS due_today, completed, is_overdue"  # noqa: S608
+                f" FROM curated.v_work_item WHERE due_date IN ({today}, {today} - 1)"
+            )
+        ).all()
+    engine.dispose()
+    # (due today, completed, overdue): only the open task of yesterday is overdue.
+    assert sorted(tuple(r) for r in rows) == [
+        (False, False, True),
+        (False, True, False),
+        (True, False, False),
+    ]
+
+
 def _visible(engine: Engine, role: str, tenant: str, roles: str) -> int:
     with engine.connect() as conn:
         _as_role(conn, role, tenant, roles)
