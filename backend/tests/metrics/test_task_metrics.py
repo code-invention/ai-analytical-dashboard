@@ -192,21 +192,24 @@ def test_req019_a_task_due_today_in_berlin_is_not_overdue_and_one_due_yesterday_
             ),
             {"t": T},
         )
-    with engine.connect() as conn:
-        _as_role(conn, "aiad_app", T, "management")
-        rows = conn.execute(
-            text(
-                f"SELECT due_date = {today} AS due_today, completed, is_overdue"  # noqa: S608
-                f" FROM curated.v_work_item WHERE due_date IN ({today}, {today} - 1)"
-            )
-        ).all()
+    # At each moment, the date of one of these session time zones is not the date in Berlin.
+    # A view that used the date of the session would fail in that zone.
+    found = []
+    for zone in ("Pacific/Kiritimati", "Etc/GMT+12"):
+        with engine.connect() as conn:
+            conn.execute(text("SELECT set_config('TimeZone', :zone, true)"), {"zone": zone})
+            _as_role(conn, "aiad_app", T, "management")
+            rows = conn.execute(
+                text(
+                    f"SELECT due_date = {today} AS due_today, completed, is_overdue"  # noqa: S608
+                    f" FROM curated.v_work_item WHERE due_date IN ({today}, {today} - 1)"
+                )
+            ).all()
+        found.append(sorted(tuple(r) for r in rows))
     engine.dispose()
     # (due today, completed, overdue): only the open task of yesterday is overdue.
-    assert sorted(tuple(r) for r in rows) == [
-        (False, False, True),
-        (False, True, False),
-        (True, False, False),
-    ]
+    expected = [(False, False, True), (False, True, False), (True, False, False)]
+    assert found == [expected, expected]
 
 
 @pytest.mark.req("REQ-098")
