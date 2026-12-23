@@ -51,7 +51,7 @@ export const listStrings = {
 // Ready widgets of the add-widget and new-dashboard dialogs.
 export const catalogStrings = {
   intro: 'Ready widgets from your connected apps. They show live data.',
-  sources: { moco: 'MOCO', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana' },
+  sources: { moco: 'MOCO', notion: 'Notion', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana' },
   add: 'Add',
   added: 'Added',
   addLabel: (title: string) => `Add ${title}`,
@@ -63,7 +63,14 @@ export const catalogStrings = {
   back: 'Back to ready widgets',
   groupByLabel: 'Group by',
   groupByNone: 'No grouping',
-  dimensions: { team: 'Team', person: 'Person', project: 'Project', stage: 'Stage' } as Record<string, string>,
+  dimensions: {
+    team: 'Team',
+    person: 'Person',
+    project: 'Project',
+    stage: 'Stage',
+    client: 'Client',
+    status: 'Status',
+  } as Record<string, string>,
 };
 
 // Rename, delete and remove actions of a dashboard of the user.

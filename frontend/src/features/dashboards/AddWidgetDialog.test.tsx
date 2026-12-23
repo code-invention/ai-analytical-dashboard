@@ -15,7 +15,7 @@ let failSave: boolean;
 beforeEach(() => {
   setCsrfToken('test-token');
   posted = [];
-  connectors = ['moco', 'jira', 'hubspot', 'asana'];
+  connectors = ['moco', 'notion', 'jira', 'hubspot', 'asana'];
   widgets = [];
   failSave = false;
   vi.stubGlobal(
@@ -64,6 +64,15 @@ it('[REQ-033] one click adds a ready widget with its name, form and size, and th
     'Hours per teamBar chartAdd',
     'Hours per personBar chartAdd',
     'Hours per projectBar chartAdd',
+    'Absence daysKPIAdd',
+    'Absence days per personBar chartAdd',
+    'Absence days per teamBar chartAdd',
+  ]);
+  const notion = await screen.findByRole('region', { name: 'Notion' });
+  expect(within(notion).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Notion projectsKPIAdd',
+    'Notion projects per statusBar chartAdd',
+    'Notion projects per clientBar chartAdd',
   ]);
   expect(await screen.findByRole('region', { name: 'Jira' })).toHaveTextContent('Delivery health per project');
   const hubspot = screen.getByRole('region', { name: 'HubSpot' });
@@ -127,7 +136,7 @@ it('[REQ-033] a widget that the dashboard already has shows as added', async () 
   expect(screen.getByRole('button', { name: 'Add Hours per team' })).toBeInTheDocument();
 });
 
-it('[REQ-033] the ready widgets of Jira, HubSpot and Asana show only with their connector', async () => {
+it('[REQ-033] the ready widgets of Notion, Jira, HubSpot and Asana show only with their connector', async () => {
   connectors = ['moco'];
   open();
   expect(await screen.findByRole('region', { name: 'MOCO' })).toBeInTheDocument();
@@ -135,6 +144,27 @@ it('[REQ-033] the ready widgets of Jira, HubSpot and Asana show only with their 
   expect(screen.queryByRole('region', { name: 'Jira' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'HubSpot' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Asana' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Notion' })).toBeNull();
+});
+
+it('[REQ-033] a ready Notion widget saves the project metric and its grouping', async () => {
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Notion projects per status' }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0]).toMatchObject({
+    type: 'bar',
+    query: { metric: 'notion_projects', dimensions: ['status'] },
+    layout: { w: 12, h: 5 },
+  });
+});
+
+it('[REQ-033] a custom absence chart offers the team and the person, and no project', async () => {
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Custom widget' }));
+  await userEvent.selectOptions(screen.getByLabelText('Widget type'), 'bar');
+  await userEvent.selectOptions(await screen.findByLabelText('Metric'), 'absence_days');
+  const options = within(screen.getByLabelText('Group by')).getAllByRole('option');
+  expect(options.map((o) => o.textContent)).toEqual(['No grouping', 'Team', 'Person']);
 });
 
 it('[REQ-033] a ready Asana widget saves the task metric and its grouping', async () => {

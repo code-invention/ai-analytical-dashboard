@@ -9,7 +9,14 @@ import type { WidgetSpec } from '@/generated/widget-spec';
 import { dashboardStrings as s, metricLabel } from '@/strings';
 import { DatasetSource, type WidgetSource } from '@/features/uploads/DatasetSource';
 import { useAddWidget, useDashboard } from './api';
-import { availableCatalog, CATALOG_SOURCES, sameWidget, WIDGET_METRICS, type CatalogItem } from './catalog';
+import {
+  availableCatalog,
+  CATALOG_SOURCES,
+  logoSource,
+  sameWidget,
+  WIDGET_METRICS,
+  type CatalogItem,
+} from './catalog';
 import { cn } from '@/lib/utils';
 import { Dialog, dialogFooter } from './Dialog';
 import { catalogStrings as cs } from './strings';
@@ -75,7 +82,7 @@ function ReadyWidgets({ dashboardId, onClose, onSwitch, returned }: ViewProps & 
         return (
           <section key={source} aria-label={cs.sources[source]}>
             <h3 className="mb-2 flex items-center gap-2 font-mono text-overline uppercase text-text-muted">
-              <SourceLogo source={source} size="sm" />
+              <SourceLogo source={logoSource(source)} size="sm" />
               {cs.sources[source]}
             </h3>
             <ul className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-default">

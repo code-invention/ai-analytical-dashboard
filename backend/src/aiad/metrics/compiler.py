@@ -57,6 +57,13 @@ class Metric:
     # Snapshot dimensions whose values have a fixed order (the stages of a pipeline): the view
     # has the column `<name>_position`.
     ranked: frozenset[str] = frozenset()
+    # The dimensions of a metric with a period. Its view has the shape of `v_hours_daily`: one
+    # row per day and dimension value. `total` names the dimension whose rows hold each record
+    # once, so a query without a dimension sums these rows.
+    dimensions: tuple[str, ...] = DIMENSIONS
+    total: str = "project"
+    # False: a dashboard shows the metric, and the chat tools do not read it.
+    chat: bool = True
 
 
 _OPEN = "status = 'open'"
@@ -103,6 +110,27 @@ METRICS = {
     # All hours logged, billable or not (Tech Lead, 2026-12-15).
     "hours": Metric((("hours", "COALESCE(sum(booked_hours), 0)"),), ("moco",), parts=True),
     "billable_ratio": Metric((("billable_ratio", _RATIO),), ("moco",)),
+    # Days of absence per person or team in the period (migration 0070). An absence has no
+    # client and no project. The chat tools do not read absence days (AIAD-534).
+    "absence_days": Metric(
+        (("absence_days", "COALESCE(sum(absence_days), 0)"),),
+        ("moco",),
+        "curated.v_absence_daily",
+        parts=True,
+        dimensions=("person", "team"),
+        total="person",
+        chat=False,
+    ),
+    # The projects of TeamOS (source `notion`): the state of now, per client or per status.
+    "notion_projects": Metric(
+        (("projects", "count(*)"),),
+        ("notion",),
+        "curated.v_source_project",
+        snapshot=True,
+        snapshot_dimensions=("client", "status"),
+        parts=True,
+        where="source = 'notion'",
+    ),
     # Deals are counted over all stages, and amounts are summed over all currencies.
     "pipeline": _deal_metric(("deals", "count(*)")),
     "open_deals": _deal_metric(("open_deals", "count(*)"), where=_OPEN),
@@ -370,6 +398,9 @@ def compile_query(
     dimension = query.dimensions[0] if query.dimensions else None
     if dimension is not None and dimension not in DIMENSIONS:
         raise CompileError(f"unknown dimension {dimension}")
+    only = f"metric {query.metric} takes {' or '.join(metric.dimensions)} only"
+    if dimension is not None and dimension not in metric.dimensions:
+        raise CompileError(only)
     compare_period = _compare_period(query, g) if query.compare_to is not None else None
 
     # A widget's own filters are never dropped: they must match the grouping dimension, or
@@ -378,12 +409,15 @@ def compile_query(
     for name, _ in wanted:
         if name not in DIMENSIONS:
             raise CompileError(f"unknown filter {name}")
+        if name not in metric.dimensions:
+            raise CompileError(only)
         if dimension is not None and name != dimension:
             raise CompileError(f"filter {name} needs dimension {name}, not {dimension}")
     if len({name for name, _ in wanted}) > 1:
         raise CompileError("filters on one dimension per query")
     # Without grouping, sum the rows of the filtered dimension; every hours row has a project.
-    source = dimension or (wanted[0][0] if wanted else "client" if g.client_ids else "project")
+    by_client = bool(g.client_ids) and "client" in metric.dimensions
+    source = dimension or (wanted[0][0] if wanted else "client" if by_client else metric.total)
     params: dict[str, Any] = {"tenant_id": tenant_id, "dimension": source}
     where = ["tenant_id = :tenant_id", "dimension = :dimension"]
     notes: list[str] = []
@@ -423,7 +457,7 @@ def compile_query(
         select = f"{name} AS {dimension}, {select}, dimension_id"
         tail = " GROUP BY dimension_id ORDER BY 1, dimension_id"
         columns.insert(0, {"name": dimension, "type": "string"})
-    sql = f"SELECT {select} FROM {_VIEW} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
+    sql = f"SELECT {select} FROM {metric.view} WHERE {' AND '.join(where)}{tail}"  # noqa: S608
     compare = None
     if with_compare and query.compare_to is not None:
         if compare_period is None:

@@ -1,10 +1,23 @@
-import { Activity, Clock, Database, Handshake, ListChecks, Percent, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  CalendarOff,
+  Clock,
+  Database,
+  FolderKanban,
+  Handshake,
+  ListChecks,
+  Percent,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import { IconTile, type Tone } from '@/components/ui/icon-tile';
 
 // What a figure measures, as a small tile before its name: one icon and one tone per metric on every page.
 const METRIC_MARKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
   hours: { icon: Clock, tone: 'brand' },
   billable_ratio: { icon: Percent, tone: 'teal' },
+  absence_days: { icon: CalendarOff, tone: 'sky' },
+  notion_projects: { icon: FolderKanban, tone: 'lime' },
   pipeline: { icon: Handshake, tone: 'violet' },
   open_deals: { icon: Handshake, tone: 'violet' },
   open_deal_value: { icon: Handshake, tone: 'violet' },

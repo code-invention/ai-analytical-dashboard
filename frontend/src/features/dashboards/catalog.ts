@@ -1,8 +1,9 @@
 import type { SourceFreshness } from '@/api/freshness';
+import type { SourceId } from '@/features/data-sources/api';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { hiddenByConnector } from './connectorRule';
 
-export type CatalogSource = 'moco' | 'hubspot' | 'jira' | 'asana';
+export type CatalogSource = 'moco' | 'notion' | 'hubspot' | 'jira' | 'asana';
 
 export interface CatalogItem {
   id: string;
@@ -32,6 +33,24 @@ export const CATALOG: CatalogItem[] = [
   { id: 'hours-team', source: 'moco', spec: spec('bar', 'Hours per team', 'hours', 'team', 12, 5) },
   { id: 'hours-person', source: 'moco', spec: spec('bar', 'Hours per person', 'hours', 'person', 12, 5) },
   { id: 'hours-project', source: 'moco', spec: spec('bar', 'Hours per project', 'hours', 'project', 12, 5) },
+  { id: 'absence-days', source: 'moco', spec: spec('kpi', 'Absence days', 'absence_days', null, 6, 2) },
+  {
+    id: 'absence-days-person',
+    source: 'moco',
+    spec: spec('bar', 'Absence days per person', 'absence_days', 'person', 12, 5),
+  },
+  { id: 'absence-days-team', source: 'moco', spec: spec('bar', 'Absence days per team', 'absence_days', 'team', 12, 5) },
+  { id: 'notion-projects', source: 'notion', spec: spec('kpi', 'Notion projects', 'notion_projects', null, 6, 2) },
+  {
+    id: 'notion-projects-status',
+    source: 'notion',
+    spec: spec('bar', 'Notion projects per status', 'notion_projects', 'status', 12, 5),
+  },
+  {
+    id: 'notion-projects-client',
+    source: 'notion',
+    spec: spec('bar', 'Notion projects per client', 'notion_projects', 'client', 12, 5),
+  },
   { id: 'deals', source: 'hubspot', spec: spec('kpi', 'Deals, all stages', 'pipeline', null, 6, 2) },
   { id: 'open-deals', source: 'hubspot', spec: spec('kpi', 'Open deals', 'open_deals', null, 6, 2) },
   { id: 'open-deal-value', source: 'hubspot', spec: spec('kpi', 'Open deal value', 'open_deal_value', null, 6, 2) },
@@ -54,7 +73,10 @@ export const CATALOG: CatalogItem[] = [
   { id: 'tasks-project', source: 'asana', spec: spec('table', 'Tasks per project', 'task_status', 'project', 12, 5) },
 ];
 
-export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'hubspot', 'jira', 'asana'];
+export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'notion', 'hubspot', 'jira', 'asana'];
+
+// The Data sources page and its logos name the Notion source "teamos"; the sync names it "notion".
+export const logoSource = (source: CatalogSource): SourceId => (source === 'notion' ? 'teamos' : source);
 
 // A deal metric shows one row per stage or per owner. The owner is a person.
 const DEAL_GROUPS = ['stage', 'person'];
@@ -64,6 +86,9 @@ const DEAL_GROUPS = ['stage', 'person'];
 export const WIDGET_METRICS: { key: string; compare: boolean; groupBy: string[] }[] = [
   { key: 'hours', compare: true, groupBy: ['team', 'person', 'project'] },
   { key: 'billable_ratio', compare: true, groupBy: ['team', 'person', 'project'] },
+  // An absence has no project and no client.
+  { key: 'absence_days', compare: true, groupBy: ['team', 'person'] },
+  { key: 'notion_projects', compare: false, groupBy: ['client', 'status'] },
   { key: 'pipeline', compare: false, groupBy: DEAL_GROUPS },
   { key: 'open_deals', compare: false, groupBy: DEAL_GROUPS },
   { key: 'open_deal_value', compare: false, groupBy: DEAL_GROUPS },
@@ -80,7 +105,7 @@ interface FreshnessResult {
   data: SourceFreshness[] | undefined;
 }
 
-// The catalog follows the rule of the dashboard: no Jira, HubSpot or Asana widget without its connector.
+// The catalog follows the rule of the dashboard: no Notion, Jira, HubSpot or Asana widget without its connector.
 export function availableCatalog(freshness: FreshnessResult): CatalogItem[] {
   return CATALOG.filter((item) => !hiddenByConnector({ sources: [item.source] }, freshness));
 }

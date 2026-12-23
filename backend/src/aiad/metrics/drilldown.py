@@ -106,8 +106,36 @@ _WORK_ITEM = Detail(
     "due_date NULLS LAST, work_item_id, project_id",
     dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
 )
+_ABSENCE = Detail(
+    "curated.v_absence_day",
+    (("day", "date"), ("person_name", "string"), ("team_names", "string")),
+    "day DESC, person_name, person_id",
+    dimension_where={
+        "person": "person_id = ANY(CAST(:ids AS uuid[]))",
+        "team": "team_ids && CAST(:ids AS uuid[])",
+    },
+    day="day",
+)
+_NOTION_PROJECT = Detail(
+    "curated.v_source_project",
+    (
+        ("project_name", "string"),
+        ("status_name", "string"),
+        ("client_name", "string"),
+        ("start_date", "date"),
+        ("client_id", "uuid"),
+    ),
+    "project_name, project_id",
+    base_where="source = 'notion'",
+    dimension_where={
+        "client": "client_id = ANY(CAST(:ids AS uuid[]))",
+        "status": "status_id = ANY(CAST(:ids AS uuid[]))",
+    },
+)
 DETAILS = {
     "hours": _TIME_ENTRY,
+    "absence_days": _ABSENCE,
+    "notion_projects": _NOTION_PROJECT,
     # The ratio counts billable hours, so its records also say which entry is billable.
     "billable_ratio": replace(_TIME_ENTRY, columns=(*_TIME_ENTRY_COLUMNS, ("billable", "boolean"))),
     "pipeline": _DEAL,

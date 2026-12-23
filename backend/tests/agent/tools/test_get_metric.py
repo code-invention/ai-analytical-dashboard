@@ -25,13 +25,21 @@ T, OTHER = "futurebrains", "ew-tec"
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 P1, P2, OP = (f"00000000-0000-0000-0000-0000000000{n}" for n in (21, 22, 23))
 PERSON, OPERSON = "00000000-0000-0000-0000-000000000031", "00000000-0000-0000-0000-000000000032"
+AP, OAP = "00000000-0000-0000-0000-000000000041", "00000000-0000-0000-0000-000000000042"
 
 _SEED = f"""
 INSERT INTO core.person (id, tenant_id, name) VALUES ('{PERSON}', :t, 'Person A'),
   ('{OPERSON}', :o, 'Other Person');
 INSERT INTO core.project (id, tenant_id, source, source_id, name) VALUES
   ('{P1}', :t, 'moco', 'p1', 'Synthetic P1'), ('{P2}', :t, 'moco', 'p2', 'Synthetic P2'),
-  ('{OP}', :o, 'moco', 'p1', 'Other Project');
+  ('{OP}', :o, 'moco', 'p1', 'Other Project'),
+  ('{AP}', :t, 'asana', 'a1', 'Synthetic Asana'), ('{OAP}', :o, 'asana', 'a1', 'Other Asana');
+INSERT INTO core.work_item (tenant_id, source, source_id, completed, due_date) VALUES
+  (:t, 'asana', 'w1', false, current_date - 2), (:t, 'asana', 'w2', false, NULL),
+  (:t, 'asana', 'w3', true, NULL), (:o, 'asana', 'w1', false, NULL);
+INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)
+  SELECT w.tenant_id, w.id, p.id FROM core.work_item w
+  JOIN core.project p ON p.tenant_id = w.tenant_id AND p.source = 'asana';
 INSERT INTO core.time_entry
   (tenant_id, source, source_id, person_id, project_id, entry_date, hours, billable) VALUES
   (:t, 'moco', 't1', '{PERSON}', '{P1}', '2026-01-05', 8, true),
@@ -50,6 +58,8 @@ _CLEAN = (
     "DELETE FROM curated.agg_capacity_daily",
     "DELETE FROM core.time_entry",
     "DELETE FROM core.deal",
+    "DELETE FROM core.work_item_project",
+    "DELETE FROM core.work_item",
     "DELETE FROM core.project",
     "DELETE FROM core.person",
 )
@@ -229,3 +239,26 @@ async def test_req037_a_deal_metric_gives_the_stages_in_pipeline_order_without_t
     assert result["freshness"][0]["source"] == "hubspot"
     refused = await _run(app, metric="open_deals", period="2026-01")
     assert refused["error"].startswith("Query not allowed")
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.req("REQ-098")
+async def test_req098_a_task_metric_gives_counts_and_project_names_only(app: AsyncEngine) -> None:
+    result = await _run(app, metric="task_status", dimensions=["project"])
+
+    names = ["project", "open_tasks", "overdue_tasks", "completed_tasks", "project_id"]
+    assert [c["name"] for c in result["columns"]] == names
+    # The tasks of the other tenant do not count, and no task name is part of a row.
+    rows = [[str(value) for value in row] for row in result["rows"]]
+    assert rows == [["Synthetic Asana", "2", "1", "1", AP]]
+    assert result["freshness"][0]["source"] == "asana"
+
+
+@pytest.mark.req("REQ-037")
+@pytest.mark.req("REQ-077")
+async def test_req077_the_tool_refuses_the_absence_days(app: AsyncEngine) -> None:
+    refusal = {"error": "Query not allowed: absence_days is not available in the chat"}
+
+    assert await _run(app, metric="absence_days") == refusal
+    assert await _run(app, metric="absence_days", dimensions=["person"]) == refusal
+    assert await _run(app, metric="absence_days", period="2026-01") == refusal
