@@ -3,7 +3,7 @@ key: AIAD-345
 type: task
 title: "Runbook: run seed-dashboards with docker compose run migrate and
   IMAGE_TAG set"
-status: backlog
+status: ready
 parent: AIAD-41
 labels:
   - devops
@@ -32,3 +32,4 @@ Requirements: REQ-029 · Sprint: not planned (rank 4020, after sprint 3; the Tec
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created from the Dev facts of 2026-12-07 (relayed by the Orchestrator). No sprint label; rank 4020. PR #252 (AIAD-185) may add a re-seed line to docs/runbook.md (on 2026-12-07 its file list does not include docs/runbook.md); reuse it if it merges first.
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

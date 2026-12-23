@@ -3,7 +3,7 @@ key: AIAD-226
 type: task
 title: Index Jira issue summaries and descriptions for selected projects, never
   TAL (Could)
-status: backlog
+status: ready
 parent: AIAD-35
 labels:
   - backend
@@ -35,3 +35,4 @@ Brief: [docs/tasks/AIAD-226.md](../../tasks/AIAD-226.md) · Requirements: REQ-02
 - 2026-12-09 (orchestrator): backlog -> ready (dependencies done)
 - 2026-12-09 (orchestrator): Tech Lead 2026-12-09: Code Invention does not use Jira, and the need of the other tenants is not known yet. The item leaves sprint 3 (label removed) and stays in the backlog (Could).
 - 2026-12-09 (orchestrator): ready -> backlog
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

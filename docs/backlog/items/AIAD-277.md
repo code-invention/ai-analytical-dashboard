@@ -2,7 +2,7 @@
 key: AIAD-277
 type: task
 title: Create Jira person identities so people.match can link Jira people
-status: backlog
+status: ready
 parent: AIAD-20
 labels:
   - backend
@@ -30,3 +30,4 @@ Brief: [docs/tasks/AIAD-277.md](../../tasks/AIAD-277.md) · Requirements: REQ-01
 
 ## Log
 - 2026-12-01 (orchestrator): created
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

@@ -3,7 +3,7 @@ key: AIAD-102
 type: task
 title: "External: read-only service accounts for MOCO, Jira and Notion (Code
   Invention); HubSpot when access exists"
-status: backlog
+status: ready
 parent: AIAD-14
 labels:
   - devops
@@ -36,3 +36,4 @@ Brief: [docs/tasks/AIAD-102.md](../../tasks/AIAD-102.md) · Requirements: REQ-00
 - 2026-11-10 (planner): created
 - 2026-11-26 (orchestrator): Tech Lead 2026-11-26: MOCO uses a read-only Account API key; Jira is optional and not used now. The Tech Lead enters the MOCO and Notion credentials on Dev. AIAD-132, AIAD-134 and AIAD-136 no longer wait for this item; the first real sync does.
 - 2026-11-30 (planner): MOCO scope (Management 2026-11-30): the read-only MOCO API key is ready. The Tech Lead enters it only after AIAD-266 is merged, so the first real MOCO run reads only users, absences and time entries.
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

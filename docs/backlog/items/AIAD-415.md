@@ -3,7 +3,7 @@ key: AIAD-415
 type: task
 title: "Improve the Data sources cards: badge icon test, screen reader labels
   and a busy Try again"
-status: backlog
+status: ready
 parent: AIAD-365
 labels:
   - frontend
@@ -34,3 +34,4 @@ Source: PR #289 review (head b019301), findings 3, 4 and 5.
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

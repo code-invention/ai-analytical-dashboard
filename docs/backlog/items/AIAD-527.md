@@ -3,7 +3,7 @@ key: AIAD-527
 type: bug
 title: The Asana first import fails with SourceAccessRejected, and the card
   hides the cause
-status: in_review
+status: done
 parent: AIAD-488
 labels:
   - backend
@@ -44,3 +44,4 @@ Severity: major
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
 - 2026-12-23 (main-session): Tech Lead decision 2026-12-23 (main session): after the cause analysis, the Tech Lead chose the recommended fixes, which include that AIAD no longer reads or stores the section name of an Asana task (REQ-098 narrowed), and said: do all in one PR. Bot review of f3cc5f02: APPROVE, risk raised to risk:high (personal-data area); findings 3 (architecture 5.3 access-test wording) and 5 (no brief) go to AIAD-528 and the PR text.
+- 2026-12-23 (main-session): in_review -> done
