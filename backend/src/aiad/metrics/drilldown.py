@@ -5,6 +5,9 @@ the ones of `POST /api/query`. The filters of the compiled query then apply to o
 record view (`curated.v_drill_*`), so the records sum to the KPI value with the same filters.
 View and column names come from the tables below; user values only travel as bind parameters.
 A time entry shows names (person, team, project) and no ID: people read the records.
+
+Exception: the records of a task metric are one for each task and project. Without a selected
+project, a task of two projects is two records, so a total can have more records than its value.
 """
 
 import uuid

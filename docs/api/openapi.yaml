@@ -2605,7 +2605,8 @@ components:
             delivery_health per project, for a deal metric per stage or per person and for a
             task metric per project: the ID of the dimension value, to send as selected
             to the drill-down. Null for a row without an
-            ID ("No team"). The whole field is null for other results.
+            ID ("No team", "No stage", "No person" or "No project"). The whole field is null for
+            other results.
         totalRows: { type: integer, description: 'Rows that match the filter, all pages' }
         truncated: { type: boolean, description: 'True when rows holds only the first 1,000' }
         compareRows:
