@@ -62,7 +62,7 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 
 - A company goes to `core.company` with its name. A company without a name uses its domain. A company without both is skipped. The mapping never changes `client_id`.
 - A deal goes to `core.deal`: name, pipeline, stage, amount, close date (the UTC day), owner and status. The status is `won`, `lost` or `open`. It comes from the HubSpot properties `hs_is_closed` and `hs_is_closed_won`, which HubSpot calculates for every pipeline. A deal without a name gets the name "Unnamed deal", so it still counts. `currency` keeps its default, `EUR`: the sync does not read a currency.
-- An owner becomes a `core.person` with a `hubspot` row in `core.person_identity`. The `people.match` job then joins it to the person of another source with the same email. An owner that has a person already changes only the email of its identity.
+- An owner becomes a `core.person` with a `hubspot` row in `core.person_identity`. The `people.match` job then joins it to the person of another source with the same email. An owner that has a person already changes only the email of its identity. A new owner without a name gets the name "HubSpot owner" and its HubSpot ID, never its email. A new owner without a name and without an email is skipped.
 - At the end of each run, `link_deal_companies` sets `company_id` of every deal from the stored `deal_company` records. A deal with more than one company uses the company with the lowest ID. A link that left `raw.record` leaves the deal at the next run end.
 - The reconcile job removes a deleted company and a deleted deal from `core`. It removes the identity of a deleted owner, and the person when no identity is left.
 

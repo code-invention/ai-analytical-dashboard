@@ -34,6 +34,7 @@ OPEN, WON, LOST = "open", "won", "lost"
 _CLOSED_STAGES = {"closedwon": WON, "closedlost": LOST}
 # `core.deal.name` is NOT NULL, and a deal without a name still counts in the pipeline.
 UNNAMED_DEAL = "Unnamed deal"
+UNNAMED_OWNER = "HubSpot owner"
 # numeric(14, 2) holds less than this.
 _AMOUNT_LIMIT = Decimal("1e12")
 
@@ -145,7 +146,8 @@ async def _upsert_owner(
         return False
     created = await session.execute(
         insert(Person)
-        .values(tenant_id=tenant_id, name=name or email, email=email)
+        # Never the email as the name: the chat model reads person names (architecture §9).
+        .values(tenant_id=tenant_id, name=name or f"{UNNAMED_OWNER} {source_id}", email=email)
         .returning(Person.id)
     )
     new_id = created.scalar_one()

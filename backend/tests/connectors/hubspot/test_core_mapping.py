@@ -337,18 +337,18 @@ async def test_req018_an_owner_with_a_person_changes_the_identity_email_and_not_
 
 
 @pytest.mark.integration
-@pytest.mark.req("REQ-006")
-async def test_req006_a_new_owner_without_name_and_email_is_skipped_and_one_with_email_is_named(
+@pytest.mark.req("REQ-077")
+async def test_req077_a_new_owner_without_a_name_never_gets_its_email_as_the_name(
     worker_engine: AsyncEngine, migrated_url: str
 ) -> None:
     counts = await _page(worker_engine, [_owner("1", None, None), _owner("2", None, EMAIL)])
     assert (counts.upserted, counts.skipped) == (1, 1)
     found = _rows(
         migrated_url,
-        "SELECT i.external_id, p.name FROM core.person_identity i JOIN core.person p"
+        "SELECT i.external_id, p.name, i.email FROM core.person_identity i JOIN core.person p"
         " ON p.id = i.person_id WHERE i.tenant_id = :t AND i.source = 'hubspot'",
     )
-    assert found == [("2", EMAIL)]
+    assert found == [("2", "HubSpot owner 2", EMAIL)]
 
 
 @pytest.mark.integration
