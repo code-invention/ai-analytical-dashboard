@@ -141,6 +141,7 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_client_360_delivery` | View | Delivery data of a client. | 0032 |
 | `curated.v_client_360_teamos` | View | TeamOS project details of a client. | 0032, 0039, 0043 to 0045 |
 | `curated.v_client_360_tasks` | View | One row for each Asana project that links to an AIAD project of a client: the number of open, overdue and completed tasks. Counts and project names only. | 0072 |
+| `curated.v_project_360` | View | One row for each AIAD project and each MOCO, Jira or Asana project with a confirmed link to it: the hours of the last 30 days (MOCO), the open and overdue issues (Jira), the open and overdue tasks (Asana). A figure of another app is NULL. The metric `project_overview` and its drill-down read it. | 0073 |
 | `curated.v_drill_time_entry` | View | Records behind a widget value, with the names of the person, the teams and the project. | 0050, 0059 |
 | `curated.v_drill_issue` | View | Records behind a widget value. | 0050 |
 | `curated.v_drill_deal` | View | Records behind a widget value. No application code reads it since AIAD-531: the drill-down of a deal metric reads `curated.v_deal`. | 0050 |
