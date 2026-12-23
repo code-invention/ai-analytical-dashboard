@@ -2,7 +2,7 @@
 key: AIAD-530
 type: task
 title: Read the HubSpot pipelines and store the stage name of each deal
-status: backlog
+status: in_progress
 parent: AIAD-18
 labels:
   - backend
@@ -29,3 +29,4 @@ A deal in a dashboard shows the name of its stage, not the HubSpot stage ID. The
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
