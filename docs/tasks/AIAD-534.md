@@ -26,6 +26,13 @@ Management sees two more kinds of stored data in dashboard widgets. Before this 
 - Synthetic data only in code and tests (ADR-008, REQ-078).
 - No Tech Lead merge path changes.
 
+## Follow-ups of the review of PR #456 (AIAD-533)
+The last review of PR #456 approved the PR with four findings that do not block. This task fixes them.
+- The ETag of `POST /api/query` now covers the date of today in Europe/Berlin. An overdue figure changes at midnight without a sync, and a widget got a 304 with the count of the day before.
+- The boundary test of the overdue rule reads the view in two session time zones that are far from Berlin, so it fails if the view uses the date of the session.
+- The `compareRows` text of the API description names the task metrics and `notion_projects` as snapshot metrics.
+- A test runs the chat tool `get_metric` on `task_status` for each project and checks that a row has counts and a project name only.
+
 ## Out of scope
 - A MOCO dashboard and a Notion dashboard that the application creates after the first import (AIAD-535).
 - Projects of Jira and Asana as a metric. The view `curated.v_source_project` has their rows for a later task (AIAD-536).

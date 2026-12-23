@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any
 
 import httpx
@@ -187,6 +188,22 @@ async def test_req071_etag_gives_304_until_the_last_sync_time_changes(
     after = await client.post("/api/query", json=_BODY, headers={"If-None-Match": etag})
     assert after.status_code == 200
     assert after.headers["etag"] != etag
+
+
+@pytest.mark.req("REQ-071")
+async def test_req071_etag_changes_with_the_date_because_overdue_figures_follow_the_date(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("aiad.api.query._today", lambda: date(2026, 2, 3))
+    etag = (await client.post("/api/query", json=_BODY)).headers["etag"]
+    same_day = await client.post("/api/query", json=_BODY, headers={"If-None-Match": etag})
+
+    monkeypatch.setattr("aiad.api.query._today", lambda: date(2026, 2, 4))
+    next_day = await client.post("/api/query", json=_BODY, headers={"If-None-Match": etag})
+
+    assert same_day.status_code == 304
+    assert next_day.status_code == 200
+    assert next_day.headers["etag"] != etag
 
 
 @pytest.mark.req("REQ-071")

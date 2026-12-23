@@ -1,16 +1,17 @@
 """Batch widget query endpoint (AIAD-147, REQ-024, REQ-027, REQ-036, REQ-071).
 
 Management only. Each query compiles to parameterised SQL on `curated` and runs in the user's
-RLS context. The ETag covers the tenant, the request and the last sync time, so a repeat
-with `If-None-Match` skips the queries.
+RLS context. The ETag covers the tenant, the request, the last sync time and the date of today,
+so a repeat with `If-None-Match` skips the queries.
 """
 
 import hashlib
 import json
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Request, Response
 from fastapi.encoders import jsonable_encoder
@@ -25,6 +26,7 @@ from aiad.metrics import drilldown, table_page
 from aiad.metrics.compiler import METRICS, Compiled, CompileError, GlobalFilters, compile_query
 from aiad.metrics.csv_export import to_csv
 from aiad.metrics.table_rules import filter_rows, sort_rows
+from aiad.sync.scheduler import TIMEZONE
 from aiad.tenancy.deps import TenantSession
 from aiad.uploads.datasets import Dataset, get_dataset
 
@@ -80,6 +82,12 @@ class GlobalFiltersBody(_Strict):
 class QueryBatch(_Strict):
     items: list[QueryItem] = Field(min_length=1, max_length=50)
     globalFilters: GlobalFiltersBody = Field(default_factory=GlobalFiltersBody)  # noqa: N815
+
+
+def _today() -> date:
+    # The overdue rules of the views compare a due date with today in this time zone, so a
+    # result can change at midnight without a sync.
+    return datetime.now(ZoneInfo(TIMEZONE)).date()
 
 
 def _etag(tenant_id: str, batch: QueryBatch, state: dict[str, Any]) -> str:
@@ -148,6 +156,7 @@ async def run_queries(
         },
         "datasets": {k: v.uploaded_at for k, v in datasets.items() if v is not None},
         "aggregates": [refresh.last_done, refresh.open_jobs],
+        "today": _today(),
     }
     etag = _etag(context.tenant_id, batch, state)
     headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
