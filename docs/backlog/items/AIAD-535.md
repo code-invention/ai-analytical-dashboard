@@ -3,12 +3,12 @@ key: AIAD-535
 type: task
 title: Create one dashboard per connected app after its first import, and test
   that each synced entity has a screen
-status: backlog
+status: in_progress
 parent: AIAD-41
 labels:
   - backend
   - frontend
-  - risk:medium
+  - risk:high
 estimate: M
 ---
 ## Goal
@@ -34,3 +34,4 @@ Each connected app has its own dashboard, created after the first successful imp
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
