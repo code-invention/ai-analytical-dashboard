@@ -3,7 +3,7 @@
 **Story:** AIAD-42 · **Requirement IDs:** REQ-019, REQ-024, REQ-028, REQ-033, REQ-053, REQ-066 · **Labels:** backend, frontend, data · **Estimate:** M
 **Risk:** risk:high — Migration 0073 adds the curated view `curated.v_project_360`. `aiad_app` and `aiad_ai` can read a curated view, and the tenant isolation of the view depends on row-level security. The view stores no data and holds no personal data (counts, hours and project names). No stored data changes. No sign-in change. The reviews of PR #454 and PR #456 gave view-only migrations the label `risk:high`. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-533 (the view `curated.v_work_item`), AIAD-536 (migration order: 0073 follows 0072)
-**Branch:** `feat/AIAD-537-joined-project-widget` off `development` · **Approx. changed lines:** 400 of code and tests, plus docs
+**Branch:** `feat/AIAD-537-joined-project-widget` off `development` · **Approx. changed lines:** 490 of code and tests, plus docs
 **Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator; the words are in the notes of REQ-019 in `docs/requirements.md`).
 
 ## Goal
@@ -24,6 +24,11 @@ An Admin links the projects of MOCO, Jira and Asana to one AIAD project on the p
 - The view reads confirmed links only. A link suggestion gives no row (REQ-017).
 - Synthetic data only in code and tests (ADR-008, REQ-078).
 - No Tech Lead merge path changes.
+
+## Follow-ups of the review of PR #459 (AIAD-536)
+The second review of PR #459 approved the PR with two findings that do not block. This task handles them.
+- A new test checks what the downgrade of migration 0072 restores: after a downgrade to 0071, the definition of `curated.v_client_360_deal` has no `stage_label`, and `curated.v_client_360_tasks` is gone (`backend/tests/db/test_client360_tasks_view.py`).
+- The brief of AIAD-536 now gives the real size: about 430 changed lines of code and tests.
 
 ## Out of scope
 - A project page of its own. The widget is the joined view of a project for now.
