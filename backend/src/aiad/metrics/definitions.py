@@ -62,6 +62,26 @@ DEFINITIONS = (
         " deals, and the sum of the amounts of the open deals.",
     ),
     Definition(
+        "open_tasks",
+        "Open tasks",
+        "asana",
+        "The number of Asana tasks that are not completed, in the selected Asana projects."
+        " A task of two projects counts in each project, and once in the total.",
+    ),
+    Definition(
+        "overdue_tasks",
+        "Overdue tasks",
+        "asana",
+        "The number of open Asana tasks with a due date before today.",
+    ),
+    Definition(
+        "task_status",
+        "Tasks by status",
+        "asana",
+        "Three figures for each Asana project: the open tasks, the overdue tasks and the"
+        " completed tasks. The completed tasks start 24 months before the first import.",
+    ),
+    Definition(
         "delivery_health",
         "Delivery health",
         "jira",

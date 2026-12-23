@@ -31,7 +31,9 @@ DESCRIPTION = (
     " one dimension (person, team, client, project) and limited by dimension ids (when the user"
     " gives a name, get the id from resolve_entity first). The HubSpot deal metrics (pipeline ="
     " all deals, open_deals, open_deal_value, deals_by_status) show the state of now: they take"
-    " no period and no filter, and group by stage or by person (the deal owner). A grouped row"
+    " no period and no filter, and group by stage or by person (the deal owner). The Asana"
+    " task metrics (open_tasks, overdue_tasks, task_status) are also the state of now and"
+    " group by project. A grouped row"
     " starts with the name of the dimension value and ends with its id. Returns the rows and"
     " the freshness of each source. period is YYYY-MM or YYYY-MM/YYYY-MM."
 )

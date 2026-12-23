@@ -86,6 +86,23 @@ _DEAL = Detail(
     },
 )
 _OPEN_DEAL = replace(_DEAL, base_where="status = 'open'")
+# An Asana task has no name in AIAD (REQ-098): a record shows its project, its kind and its dates.
+# A task of two projects is one record for each project.
+_WORK_ITEM = Detail(
+    "curated.v_work_item",
+    (
+        ("project_name", "string"),
+        ("kind", "string"),
+        ("due_date", "date"),
+        ("is_overdue", "boolean"),
+        ("completed", "boolean"),
+        ("completed_at", "datetime"),
+        ("created_at", "datetime"),
+        ("client_id", "uuid"),
+    ),
+    "due_date NULLS LAST, work_item_id, project_id",
+    dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
+)
 DETAILS = {
     "hours": _TIME_ENTRY,
     # The ratio counts billable hours, so its records also say which entry is billable.
@@ -94,6 +111,9 @@ DETAILS = {
     "open_deals": _OPEN_DEAL,
     "open_deal_value": _OPEN_DEAL,
     "deals_by_status": _DEAL,
+    "open_tasks": replace(_WORK_ITEM, base_where="NOT completed"),
+    "overdue_tasks": replace(_WORK_ITEM, base_where="is_overdue"),
+    "task_status": _WORK_ITEM,
     "delivery_health": _ISSUE,
 }
 
