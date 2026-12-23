@@ -1,8 +1,8 @@
 ---
 key: AIAD-536
 type: task
-title: "Join the apps per client and project: hours and Asana tasks on the
-  client page, widgets per AIAD project"
+title: Show the Asana tasks of the linked projects and the deal stage names on
+  the client page
 status: backlog
 parent: AIAD-42
 labels:
@@ -13,23 +13,26 @@ labels:
 estimate: L
 ---
 ## Goal
-The apps join at the client and at the project. The client page shows the logged hours of the client again, and the Asana tasks of its linked projects. A widget can group a figure by the AIAD project where a source project has a link, so one row holds the hours, the issues and the tasks of the same project.
+The client page joins one more app. It shows the Asana tasks of the Asana projects that link to the projects of the client: the open, the overdue and the completed tasks for each project. The deals part shows the name of each deal stage, not its HubSpot ID.
+
+The hours of MOCO stay off the client page: the Tech Lead took the MOCO part off the page on 2026-12-15, because MOCO has no client records in AIAD. To bring the hours back is a decision of the Tech Lead.
 
 ## Areas likely touched
-- `backend/src/aiad/dashboards/client360.py`, a migration for the joined views
+- `backend/src/aiad/dashboards/client360.py`, a migration for the task view and the deal view
 - `frontend/src/features/client360/`
-- `backend/src/aiad/metrics/compiler.py`
-- `docs/technical/`, `docs/user-guide.md`
+- `docs/api/openapi.yaml`, `docs/technical/`, `docs/user-guide.md`
 
 ## Acceptance checks
-- Given a client with linked MOCO projects, then the client page shows the hours of the client (REQ-030).
-- Given a client with a linked Asana project, then the client page shows the open, completed and overdue tasks of that project.
-- Given a MOCO project and an Asana project that link to the same AIAD project, then the joined widget shows one row for that project.
-- Given a user without the Management role, then no row is visible.
+- Given a client with a linked Asana project, then the client page shows the open, completed and overdue tasks of that project (REQ-030, REQ-098).
+- Given a client without a linked Asana project, then the Asana part says that no record is linked.
+- Given a tenant without an Asana connection, then the page shows no Asana part.
+- Given a deal with a stage name, then the deals part shows the name of the stage.
+- Given a user without the Management role, or another tenant, then no row is visible.
 
 ## Dependencies
 - AIAD-533
-- AIAD-534
+- AIAD-535
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): Scope made smaller (main session): the client page gets the Asana tasks and the deal stage names. The joined project widget moves to AIAD-537. The MOCO hours stay off the client page until the Tech Lead decides (decision of 2026-12-15).
