@@ -3,7 +3,7 @@ key: AIAD-537
 type: task
 title: Show one row for each AIAD project with the figures of its linked apps as
   a dashboard widget
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - data
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/460
 ---
 ## Goal
 The apps join at the project. A dashboard widget shows one row for each AIAD project that has a link to a source project, with the figures of its linked apps: the hours of the last 30 days (MOCO), the open and the overdue issues (Jira) and the open and the overdue tasks (Asana).
@@ -33,3 +34,4 @@ The apps join at the project. A dashboard widget shows one row for each AIAD pro
 ## Log
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
