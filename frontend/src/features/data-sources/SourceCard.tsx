@@ -78,7 +78,12 @@ export function SourceCard({
         {(status === 'sync_failed' || firstImport.state === 'failed') && (
           <div className="space-y-2 rounded-md border border-error-border bg-error-bg p-3">
             {status !== 'sync_failed' && <p className="text-label text-error-fg">{s.statusFailed}</p>}
-            <p className="text-body text-error-fg">{connector.lastRun?.message ?? s.importFailed}</p>
+            {/* A later run of another kind can succeed: then the failed first import names the cause (AIAD-527). */}
+            <p className="text-body text-error-fg">
+              {(status === 'sync_failed'
+                ? connector.lastRun?.message
+                : (firstImport.message ?? connector.lastRun?.message)) ?? s.importFailed}
+            </p>
             {firstImport.state === 'failed' && onRetry && (
               <Button variant="secondary" size="sm" loading={retryPending} onClick={onRetry}>
                 {s.retry}

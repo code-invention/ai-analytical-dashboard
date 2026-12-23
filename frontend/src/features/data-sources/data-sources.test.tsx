@@ -234,6 +234,25 @@ it('[REQ-088] a card shows a button only when the page passes its handler', asyn
   expect(onManage).toHaveBeenCalledWith('moco');
 });
 
+it('[REQ-088] a failed first import shows its own cause after a later run of another kind succeeded', () => {
+  // AIAD-527: the nightly reconcile succeeded, so the card is Connected and lastRun has no message.
+  const message = 'Asana did not accept the token. Copy the whole token again from Asana.';
+  const failed = (over: Partial<Connector['firstImport']>) =>
+    connector({
+      source: 'asana',
+      lastRun: { status: 'success', message: null } as Connector['lastRun'],
+      firstImport: { state: 'failed', runAfter: null, ...over },
+    });
+  const { rerender } = render(<SourceCard connector={failed({ message })} onRetry={vi.fn()} />);
+  expect(screen.getByText('Sync failed')).toBeInTheDocument();
+  expect(screen.getByText(message)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(screen.queryByText(/continues where it stopped/)).not.toBeInTheDocument();
+  // An older API sends no message: the fallback says what happened and promises nothing.
+  rerender(<SourceCard connector={failed({})} onRetry={vi.fn()} />);
+  expect(screen.getByText('The import stopped before it finished.')).toBeInTheDocument();
+});
+
 it('[REQ-057] a card shows "Pages to leave out" only when the page passes its handler', async () => {
   const onExcluded = vi.fn();
   const teamos = connector({ source: 'teamos', status: 'not_connected' });

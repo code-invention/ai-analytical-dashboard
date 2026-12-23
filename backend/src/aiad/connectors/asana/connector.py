@@ -84,7 +84,9 @@ class AsanaConnector:
     async def check_access(self) -> AccessCheck:
         """`GET /workspaces`, then one project and one task (REQ-090).
 
-        An empty workspace passes: no task is read, so the result names projects only.
+        The project and the task are read with the fields of the sync, so a field that the
+        access cannot read fails the test and not the first import (AIAD-527). An empty
+        workspace passes: no task is read, so the result names projects only.
         """
         found: dict[str, str | None] = {"project": None}
 
@@ -95,7 +97,9 @@ class AsanaConnector:
             workspace = self._workspace_gid or self._first_gid(response)
             if workspace is None:
                 raise NotTestedError
-            response = await self._get(PROJECTS, ("gid",), workspace=workspace, limit=1)
+            response = await self._get(
+                PROJECTS, mapping.PROJECT_OPT_FIELDS, workspace=workspace, limit=1
+            )
             if response.is_success:
                 found["project"] = self._first_gid(response)
             return response
@@ -104,7 +108,7 @@ class AsanaConnector:
             project = self._projects[0] if self._projects else found["project"]
             if project is None:
                 raise NotTestedError
-            return await self._get(TASKS, ("gid",), project=project, limit=1)
+            return await self._get(TASKS, mapping.TASK_OPT_FIELDS, project=project, limit=1)
 
         return await run_probes([("projects", projects), ("tasks", tasks)])
 

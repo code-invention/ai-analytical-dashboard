@@ -64,7 +64,13 @@ def _entity_counts(run: SyncRun) -> dict[str, int]:
 def _first_import(
     open_job: tuple[str, datetime] | None, backfill: SyncRun | None
 ) -> dict[str, Any]:
-    state: dict[str, Any] = {"state": "none", "runAfter": None, "endedAt": None, "counts": {}}
+    state: dict[str, Any] = {
+        "state": "none",
+        "runAfter": None,
+        "endedAt": None,
+        "counts": {},
+        "message": None,
+    }
     if open_job is not None:
         status, run_after = open_job
         state.update(state="running" if status == "running" else "scheduled")
@@ -73,6 +79,9 @@ def _first_import(
         state.update(state="succeeded" if backfill.status == "success" else "failed")
         state["endedAt"] = _iso(backfill.ended_at)
         state["counts"] = _entity_counts(backfill)
+        # A later run of another kind can succeed (the nightly reconcile), so the card takes the
+        # cause of the failed first import from here, not from `lastRun` (AIAD-527).
+        state["message"] = run_json(backfill)["message"]
     return state
 
 

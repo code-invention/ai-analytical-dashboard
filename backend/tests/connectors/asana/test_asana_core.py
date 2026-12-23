@@ -29,7 +29,7 @@ def _project(gid: str, name: str | None = "Synthetic Asana Project", **extra: An
 
 
 def _task(gid: str, project: str) -> RawRecord:
-    raw = {"gid": gid, "memberships": [{"project": {"gid": project}, "section": {"name": "S"}}]}
+    raw = {"gid": gid, "projects": [{"gid": project}]}
     return RawRecord("task", gid, mapping.map_task(raw, [project]))
 
 
