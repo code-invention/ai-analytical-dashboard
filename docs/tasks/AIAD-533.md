@@ -4,7 +4,7 @@
 **Risk:** risk:medium — A migration adds one curated view. The view changes no stored data and has no personal data: it has no task name and no person column. It has the same row-level security as the other curated views. No auth change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-532
 **Branch:** `feat/AIAD-533-asana-task-widgets` off `development` · **Approx. changed lines:** 400 of code and tests, plus docs
-**Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator).
+**Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator; the scope decision is in OQ-58 D1 of `docs/open-questions.md`).
 
 ## Goal
 Management sees the Asana work in dashboard widgets. Before this task, the Asana tasks are in `core.work_item` (AIAD-532) and no screen shows them. A user who syncs Asana expects the open, the overdue and the completed tasks, in total and for each project. This brings Asana to the level of Jira.
@@ -20,13 +20,16 @@ Management sees the Asana work in dashboard widgets. Before this task, the Asana
 ## Constraints
 - A task metric shows the state of now: it takes no time range and no global filter (as `delivery_health` and the deal metrics).
 - The view has no task name, no text and no person (REQ-077, REQ-098). The project name is in `backend/tests/compliance/pii_columns.yaml` as reviewed and not personal.
-- The state of a task is its completed flag, not its section (AIAD-532).
+- The state of a task is its completed flag, not its section, and a task of two projects counts in each project. Both rules are a proposal of the main session until the Tech Lead confirms them (OQ-58 D1 in `docs/open-questions.md`, changed 2026-12-23).
 - The Jira figures do not change: no Asana task is in `core.issue`.
 - Synthetic data only in code and tests (ADR-008, REQ-078).
 - No Tech Lead merge path changes.
 
 ## Follow-ups from the review of PR #454 (AIAD-531), in this PR
 - `docs/api/openapi.yaml`: the description of `POST /api/query` names the rows "No stage" and "No person" with a null key, and the description of `rowKeys` covers each metric with a dimension.
+
+## Follow-up from the review of PR #455 (AIAD-532), in this PR
+- The synthetic data generator writes each Asana task as a work item with one link for each project, so the Asana widgets show data on a seeded tenant.
 
 ## Out of scope
 - An Asana dashboard that the application creates after the first import (AIAD-535).

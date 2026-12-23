@@ -33,7 +33,7 @@ As an Admin of a company that works in Asana, I want to connect Asana on the Dat
 ## Notes
 - Requirement: REQ-098 in docs/requirements.md (user story). Added 2026-12-17 (Tech Lead decision: Asana is a data source; main session).
 - Priority: Should (proposed, OQ-59). PRD reference: 4.1, 4.11 (Asana is not in the PRD; the Tech Lead adds a dated note).
-- Not part of this story (decision D1, OQ-58): Asana tasks and people in the shared model, an Asana metric and widget, an Asana section in Client 360, an Asana live lookup, Asana text in the knowledge index, and webhooks.
+- Not part of this story (decision D1, OQ-58): Asana tasks and people in the shared model, an Asana metric and widget, an Asana section in Client 360, an Asana live lookup, Asana text in the knowledge index, and webhooks. Changed 2026-12-23 (Tech Lead, main session; OQ-58 D1): Asana tasks in the shared model and an Asana metric and widget are in scope, in the tasks AIAD-532 and AIAD-533.
 - Tasks: AIAD-495 to AIAD-500, the external item AIAD-501 and the documents task AIAD-510. Briefs in docs/tasks/.
 
 ## Definition of done
@@ -41,3 +41,4 @@ Tests tagged [REQ-098], docs, reviewed, deployed to Dev.
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-23 (main-session): Scope changed (Tech Lead, main session; OQ-58 D1 in docs/open-questions.md): Asana tasks go into the shared model, with an Asana metric and widgets (AIAD-532, AIAD-533). Two counting rules are a proposal of the main session until the Tech Lead confirms them.

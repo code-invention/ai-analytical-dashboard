@@ -250,3 +250,27 @@ def test_req098_asana_projects_and_tasks_have_invented_names_and_allow_listed_fi
     for entity, records in by_entity.items():
         allowed = ALLOWLISTS[entity] | set(NEVER_STORE_KEYS)
         assert all(set(r["payload"]) <= allowed for r in records)
+
+
+@pytest.mark.req("REQ-098")
+def test_req098_each_asana_task_is_a_work_item_with_a_link_for_each_project() -> None:
+    rows = generate("tenant-a", 6, "small")
+    tasks = {r["source_id"]: r["payload"] for r in rows["record"] if r["entity"] == "task"}
+    items = {w["source_id"]: w for w in rows["work_item"]}
+    assert set(items) == set(tasks) and len(tasks) > 0
+    projects = {p["id"]: p["source_id"] for p in rows["project"] if p["source"] == "asana"}
+    for gid, item in items.items():
+        linked = [
+            projects[k["project_id"]]
+            for k in rows["work_item_project"]
+            if k["work_item_id"] == item["id"]
+        ]
+        assert sorted(linked) == sorted(tasks[gid]["project_gids"])
+        assert item["completed"] == tasks[gid]["completed"]
+        # A work item holds no name, no text and no person.
+        assert {"name", "notes", "assignee_id", "person_id"}.isdisjoint(item)
+    # Equal arguments give equal rows, and another tenant gets other IDs.
+    assert generate("tenant-a", 6, "small")["work_item"] == rows["work_item"]
+    assert {w["id"] for w in generate("tenant-b", 6, "small")["work_item"]}.isdisjoint(
+        w["id"] for w in rows["work_item"]
+    )

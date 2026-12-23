@@ -80,8 +80,13 @@ MODELS: tuple[tuple[str, type[Base]], ...] = (
     ("issue_status_change", core.IssueStatusChange),
     ("document", core.Document),
     ("document_chunk", core.DocumentChunk),
+    ("work_item", core.WorkItem),
+    ("work_item_project", core.WorkItemProject),
     ("record", Record),
 )
+# Fixed namespace: a work item gets its ID from the tenant and the task, not from the random
+# stream, so the rows that follow keep the values of earlier seeds.
+_WORK_ITEM_NAMESPACE = uuid.UUID("8d0b3c52-1f7e-4f0a-9c35-6a2b7e4d9f10")
 _WORDS = ("alpha", "beta", "gamma", "delta", "kickoff", "review", "plan", "budget", "risk", "demo")
 
 
@@ -358,8 +363,9 @@ def generate(
 
 
 def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, days: int) -> None:
-    """Asana projects (in core and raw) and tasks (raw only; REQ-098). It runs last, so the rows
-    of the other sources keep their values."""
+    """Asana projects and tasks, in raw and in core (a task is a work item with one link for each
+    project, as `map_asana` writes it; REQ-098). It runs last, so the rows of the other sources
+    keep their values."""
     rng = b.rng
     projects = []
     for i in range(size.asana_projects):
@@ -396,10 +402,24 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
         chosen = rng.sample(projects, 2 if rng.random() < 0.1 else 1)
         created = _day(rng, start, days)
         done = rng.random() < 0.6
+        gid = f"80{i:06d}"
+        item = b.add(
+            "work_item",
+            id=uuid.uuid5(_WORK_ITEM_NAMESPACE, f"{b.tenant}:{gid}"),
+            source="asana",
+            source_id=gid,
+            kind="default_task",
+            completed=done,
+            completed_at=_at(created + timedelta(days=3)) if done else None,
+            created_at=_at(created),
+            due_date=created + timedelta(days=14),
+        )
+        for project in chosen:
+            b.add("work_item_project", work_item_id=item["id"], project_id=project["id"])
         b.raw(
             "asana",
             "task",
-            f"80{i:06d}",
+            gid,
             {
                 "project_gids": [p["source_id"] for p in chosen],
                 "assignee_gid": f"90{rng.randrange(8):04d}",

@@ -28,6 +28,8 @@ def tenants(migrated_url: str) -> Iterator[tuple[str, ...]]:  # noqa: F811
     with engine.begin() as conn:
         for table in (
             "raw.record",
+            "core.work_item_project",
+            "core.work_item",
             "core.document_chunk",
             "core.document",
             "core.issue_status_change",
