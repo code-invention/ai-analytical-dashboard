@@ -183,8 +183,12 @@ def make_propose_changes(
         "filters": {"<dimension>": "<id>" or ["<id>"]}, "time_range": "YYYY-MM" or
         "YYYY-MM/YYYY-MM"},
         "layout": {"w": 1-12, "h": 1-24}}. The metrics: hours and billable_ratio (dimension
-        person, team, client or project, or none), pipeline (no dimension, filter or
-        time_range), delivery_health (dimension project or none; no filter or time_range). A kpi
+        person, team, client or project, or none), absence_days (dimension person or team, or
+        none). The other metrics show the state of now and take no filter and no time_range:
+        pipeline, open_deals, open_deal_value and deals_by_status (dimension stage or person,
+        or none), open_tasks, overdue_tasks and task_status (dimension project or none),
+        notion_projects (dimension client or status, or none), delivery_health (dimension
+        project or none). A kpi
         takes no dimension. A widget without time_range follows the date filter of the
         dashboard. For an uploaded dataset use "query": {"dataset": "<dataset ID>"} alone. The
         grid has 12 columns; added widgets fill rows in the order of the steps. Keep the layout
@@ -196,8 +200,9 @@ def make_propose_changes(
         when the series add up to one total, and "options": {"horizontal": true} when the
         names are long. A donut shows the parts of one total; with more than 6 parts, the
         smallest show as one part "Other". Use a donut only when the user asks for shares, and
-        only for values that add up, never for a ratio. On a metric, a donut needs the metric
-        hours with one dimension.
+        only for values that add up, never for a ratio. On a metric, a donut needs one dimension
+        and a metric whose rows add up to one total: hours, absence_days, pipeline, open_deals,
+        open_deal_value or notion_projects.
 
         When no metric gives the figure, a widget can use an AI query: set "query":
         {"ai_query": true} alone in the spec, and add "sql": "<one SELECT on the curated views>"

@@ -202,6 +202,8 @@ If you selected a value, the heading also shows the name of that value.
 The panel shows the records that match the value and the filters.
 The records show names, for example the person, the team and the project of a time entry.
 A deal shows its name, its stage, its status, its amount, its close date, its owner and its company.
+An absence day shows its date, the person and the teams of the person.
+A Notion project shows its name, its status, its client and its start date.
 An Asana task shows its project, its type, its due date, its dates of creation and completion, and if it is overdue or completed. It shows no name. A task of two projects is one record for each project.
 A value without an ID, for example **No team**, has no records.
 
@@ -243,7 +245,21 @@ The dialog **Add a widget** opens.
 The dialog lists the ready widgets of each connected source, for example **Hours per team** from MOCO.
 Select **Add** next to a widget. The widget appears on the dashboard, and the button shows **Added**.
 You can add more than one widget. Select **Done** to close the dialog.
-A Jira, HubSpot or Asana widget shows only when that source is connected.
+A Notion, Jira, HubSpot or Asana widget shows only when that source is connected.
+
+MOCO has these ready widgets:
+
+- **Hours**: one number. **Hours per team**, **Hours per person** and **Hours per project**: one bar for each value.
+- **Absence days**: one number. **Absence days per person** and **Absence days per team**: one bar for each value.
+
+An absence day is a day on which a person is absent in MOCO. The widgets count the days in the period of the dashboard.
+AIAD stores the dates only. It does not store the reason of an absence.
+A day with an absence of half a day counts as one day.
+
+Notion has these ready widgets:
+
+- **Notion projects**: the number of projects in the Notion projects database.
+- **Notion projects per status** and **Notion projects per client**: one bar for each status or client. Projects without a status are in the bar **No status**. Projects without a client are in the bar **No client**.
 
 HubSpot has these ready widgets:
 
@@ -272,7 +288,7 @@ Enter or choose these fields:
 If you choose **Synced metric**:
 
 - **Metric**: choose one metric.
-- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person**, **Project** or **Stage**, where the metric has them. A deal metric has **Stage** and **Person**. The person is the deal owner. A task metric has **Project**.
+- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person**, **Project**, **Stage**, **Client** or **Status**, where the metric has them. A deal metric has **Stage** and **Person**. The person is the deal owner. A task metric has **Project**. The absence days have **Team** and **Person**. The Notion projects have **Client** and **Status**.
 - **Comparison period** (KPI only, and only for a metric with a time axis): choose **No comparison**, **Previous period** or **Same period last year**.
 - **Target** (KPI only): enter a number, for example 120 or 0.8.
 
@@ -311,6 +327,7 @@ Only users with an audit entry appear there: an AI question, a tool call or an a
 On a dashboard, select **Ask AI**.
 The **Chat** page opens.
 The chat shows **About dashboard**, so the AI uses the dashboard as context.
+The AI does not read the absence days. It can add an absence widget to a dashboard, and the widget shows the figures to you.
 
 ## 4. Metrics
 
@@ -328,6 +345,8 @@ The table lists these metrics:
 | Metric | Source | Definition |
 | --- | --- | --- |
 | Hours | MOCO | All hours that people logged in MOCO, billable or not. A dashboard counts the days of its period. |
+| Absence days | MOCO | The number of days on which a person is absent in MOCO, in the period of the dashboard. A day with an absence of half a day counts as one day. AIAD stores the dates only, and no reason of an absence. |
+| Notion projects | Notion | The number of projects in the Notion projects database, in every status. |
 | Deals | HubSpot | The number of all HubSpot deals, in every stage. |
 | Open deals | HubSpot | The number of HubSpot deals that are not closed. HubSpot decides when a deal is closed: its stage is a won stage or a lost stage. A chart shows the stages in the order of the pipeline. |
 | Open deal value | HubSpot | The sum of the amounts of all open HubSpot deals. A deal without an amount adds nothing. Amounts in different currencies are added as they are. |

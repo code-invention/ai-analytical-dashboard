@@ -201,18 +201,22 @@ paths:
       summary: Run widget queries (batch) on curated views under RLS (REQ-024, REQ-027, REQ-071)
       description: >
         Management only. One dimension per query. Metrics in scope: hours (all hours logged,
-        one column) and billable_ratio;
+        one column), billable_ratio, absence_days (the days on which a person is absent, per
+        person or per team; no client, no project) and the snapshot metrics below;
         deferred metrics (REQ-019) and unknown names or dimensions return 422. For hours and
         billable_ratio with a dimension, for delivery_health per project, for a deal metric
         (pipeline, open_deals, open_deal_value, deals_by_status) per stage or per person (the deal
-        owner), and for a task metric (open_tasks, overdue_tasks, task_status) per project, the
-        first column
+        owner), for a task metric (open_tasks, overdue_tasks, task_status) per project, for
+        absence_days per person or per team, and for notion_projects per client or per status,
+        the first column
         of a row is the name of the dimension value and rowKeys holds its ID. The rows of a deal
         metric per stage come in the order of the HubSpot pipeline, unless the request sorts them. The hours of people in no team are one row with the
         name "No team" and a null key. In the same way, the deals without a stage or without an
         owner are one row with the name "No stage" or "No person", and the tasks without a
-        project are one row with the name "No project", each with a null key. A deal metric and
-        a task metric show the state of now: a time range returns 422. A task of two projects
+        project are one row with the name "No project", each with a null key. The Notion
+        projects without a client or without a status are the rows "No client" and "No status".
+        A deal metric, a task metric and notion_projects show the state of now: a time range
+        returns 422. A task of two projects
         counts in each project, and once in a result without a dimension. The global date filter
         counts the selected days only. The ETag covers
         tenant, request, last sync time and aggregate refresh state; a repeat
@@ -308,8 +312,11 @@ paths:
         the owner of the query. A task metric (open_tasks, overdue_tasks, task_status) returns
         the Asana tasks without a name and without a person (project_name, kind, due_date,
         is_overdue, completed, completed_at, created_at), one record for each project of a task;
-        open_tasks returns the open tasks only and overdue_tasks the overdue tasks only. An
-        issue, a deal and a task carry client_id for the Client 360 link. At most rowLimit records come
+        open_tasks returns the open tasks only and overdue_tasks the overdue tasks only.
+        absence_days returns one record for each person and day of absence (day, person_name,
+        team_names). notion_projects returns the projects (project_name, status_name,
+        client_name, start_date). An issue, a deal, a task and a Notion project carry client_id
+        for the Client 360 link. At most rowLimit records come
         back; truncated is true when there are more. A spec outside the allowlist returns 422.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
@@ -2602,8 +2609,10 @@ components:
           items: { type: [string, "null"] }
           description: >
             One entry per row, for hours and billable_ratio with a dimension, for
-            delivery_health per project, for a deal metric per stage or per person and for a
-            task metric per project: the ID of the dimension value, to send as selected
+            delivery_health per project, for a deal metric per stage or per person, for a
+            task metric per project, for absence_days per person or per team and for
+            notion_projects per client or per status: the ID of the dimension value, to send
+            as selected
             to the drill-down. Null for a row without an
             ID ("No team"). The whole field is null for other results.
         totalRows: { type: integer, description: 'Rows that match the filter, all pages' }
