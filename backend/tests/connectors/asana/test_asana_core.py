@@ -2,8 +2,10 @@
 
 # ruff: noqa: F811
 
+import importlib.util
 from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -188,6 +190,70 @@ async def test_req098_a_bad_time_or_date_of_a_task_is_unknown(
     }
     await _page(worker_engine, [_project("1001"), _task("5001", "1001", **bad)])
     assert _rows(migrated_url, WORK_ITEMS, t=TENANT) == [("5001", None, False, None, None, None)]
+
+
+def _backfill_of_0068() -> tuple[str, ...]:
+    path = Path(__file__).parents[3] / "migrations" / "versions" / "0068_work_item.py"
+    spec = importlib.util.spec_from_file_location("migration_0068", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    statements: tuple[str, ...] = module.BACKFILL
+    return statements
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-016")
+async def test_req098_migration_0068_fills_core_from_the_stored_tasks_as_the_mapper_does(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    done = {
+        "completed": True,
+        "completed_at": "2026-03-04T08:00:00.000Z",
+        "created_at": "2026-03-01T10:15:00+02:00",
+        "due_on": "2026-03-05",
+        "resource_subtype": "milestone",
+    }
+    bad = {
+        "completed": "yes",
+        "completed_at": "x",
+        "created_at": "2026-03-01T10:15:00",
+        "due_on": "2026-02-30",
+        "resource_subtype": 7,
+    }
+    # A project ID that is no text, and a project that is not in core, give no link.
+    odd = RawRecord("task", "5003", {"project_gids": [7, "9999", "1002"], "completed": False})
+    await _page(
+        worker_engine,
+        [
+            _project("1001"),
+            _project("1002"),
+            _task("5001", "1001", "1002", **done),
+            _task("5002", "1001", **bad),
+            odd,
+            _task("5004"),
+        ],
+    )
+    mapped = (_rows(migrated_url, WORK_ITEMS, t=TENANT), _rows(migrated_url, LINKS, t=TENANT))
+    assert [row[0] for row in mapped[0]] == ["5001", "5002", "5003", "5004"]
+    assert mapped[1] == [("5001", "1001"), ("5001", "1002"), ("5002", "1001"), ("5003", "1002")]
+    # The state before migration 0068: the tasks are in raw.record only.
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:
+        for table in ("work_item_project", "work_item"):
+            conn.execute(text(f"DELETE FROM core.{table} WHERE tenant_id = :t"), {"t": TENANT})  # noqa: S608
+    owner.dispose()
+
+    async def backfill(session: AsyncSession) -> None:
+        for statement in _backfill_of_0068():
+            await session.execute(text(statement))
+
+    # The worker session limits the statements to the tenant of the test. A second run adds nothing.
+    for _ in range(2):
+        await run_job(worker_engine, TENANT, backfill)
+        filled = (_rows(migrated_url, WORK_ITEMS, t=TENANT), _rows(migrated_url, LINKS, t=TENANT))
+        assert filled == mapped
 
 
 @pytest.mark.integration
