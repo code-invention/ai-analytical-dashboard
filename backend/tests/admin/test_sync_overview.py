@@ -160,6 +160,27 @@ async def test_req088_first_import_scheduled_running_succeeded_and_failed(
         done = (await _moco(client))["firstImport"]
     assert (done["state"], done["counts"]) == ("succeeded", {"person": 2})
     assert done["endedAt"] == (T0 + timedelta(minutes=2, seconds=5)).isoformat()
+    assert done["message"] is None
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+async def test_req088_a_failed_first_import_keeps_its_cause_after_a_later_reconcile_succeeds(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # AIAD-527: the nightly reconcile succeeds after the first import failed. The card is
+    # "connected", and the first import still names its cause, not a generic sentence.
+    _run(migrated_url, A, "backfill", "failed", 0, "SourceAccessRejected")
+    _run(migrated_url, A, "reconcile", "success", 10)
+    async with _client(_app(app_engine, A)) as client:
+        await seed_moco(app_engine)
+        card = await _moco(client)
+    assert card["status"] == "connected"
+    assert card["lastRun"]["message"] is None
+    first = card["firstImport"]
+    assert first["state"] == "failed"
+    assert first["message"] == run_failure("moco", "SourceAccessRejected")[1]
+    assert "SourceAccessRejected" not in str(card)
 
 
 @pytest.mark.integration

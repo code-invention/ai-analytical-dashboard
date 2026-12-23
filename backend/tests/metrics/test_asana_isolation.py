@@ -56,9 +56,7 @@ async def test_req098_an_asana_import_leaves_the_jira_rows_and_figures_as_they_w
         RawRecord(
             "task",
             f"500{n}",
-            mapping.map_task(
-                {"gid": f"500{n}", "memberships": [{"project": {"gid": "1001"}}]}, ["1001"]
-            ),
+            mapping.map_task({"gid": f"500{n}", "projects": [{"gid": "1001"}]}, ["1001"]),
         )
         for n in range(5)
     ]

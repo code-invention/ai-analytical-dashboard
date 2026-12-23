@@ -43,7 +43,7 @@ class FakeAsana:
         return {
             "gid": f"{gid}{n:04d}",
             "completed": False,
-            "memberships": [{"project": {"gid": gid}, "section": {"name": f"S{n % 2}"}}],
+            "projects": [{"gid": gid}],
         }
 
     def respond(self, request: httpx.Request) -> httpx.Response:
@@ -146,11 +146,8 @@ async def test_req098_a_task_in_two_selected_projects_lists_both_and_hides_the_t
     fake = FakeAsana({P1: 0, P2: 0})
     shared: dict[str, object] = {
         "gid": "9001",
-        "memberships": [
-            {"project": {"gid": P1}, "section": {"name": "Doing"}},
-            {"project": {"gid": P2}, "section": {"name": "Review"}},
-            {"project": {"gid": P3}, "section": {"name": "Hidden"}},
-        ],
+        "projects": [{"gid": P1}, {"gid": P2}, {"gid": P3, "name": "Hidden"}],
+        "memberships": [{"project": {"gid": P1}, "section": {"name": "Doing"}}],
     }
     fake.extra = {P1: [shared], P2: [shared]}
     with respx.mock(base_url=BASE) as router:
@@ -160,8 +157,9 @@ async def test_req098_a_task_in_two_selected_projects_lists_both_and_hides_the_t
     assert {r.source_id for r in records} == {"9001"}
     for record in records:
         assert record.payload["project_gids"] == [P1, P2]
-        assert record.payload["section_names"] == ["Doing", "Review"]
-        assert P3 not in repr(record.payload) and "Hidden" not in repr(record.payload)
+        assert "section_names" not in record.payload  # AIAD-527: no section name is read
+        for never in (P3, "Hidden", "Doing"):
+            assert never not in repr(record.payload)
 
 
 @pytest.mark.req("REQ-098")

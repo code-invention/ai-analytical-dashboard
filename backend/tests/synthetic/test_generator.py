@@ -247,7 +247,6 @@ def test_req098_asana_projects_and_tasks_have_invented_names_and_allow_listed_fi
     selected = {p["source_id"] for p in projects}
     for record in by_entity["task"]:
         assert set(record["payload"]["project_gids"]) <= selected
-        assert len(record["payload"]["section_names"]) == len(record["payload"]["project_gids"])
     for entity, records in by_entity.items():
         allowed = ALLOWLISTS[entity] | set(NEVER_STORE_KEYS)
         assert all(set(r["payload"]) <= allowed for r in records)

@@ -2,7 +2,7 @@
 key: AIAD-501
 type: task
 title: "External: an Asana test workspace and a token on Dev (Tech Lead)"
-status: backlog
+status: ready
 parent: AIAD-488
 labels:
   - external
@@ -25,3 +25,4 @@ Brief: [docs/tasks/AIAD-501.md](../../tasks/AIAD-501.md) · Requirements: REQ-09
 
 ## Log
 - 2026-12-17 (main-session): created
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

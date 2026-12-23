@@ -25,6 +25,8 @@ export interface Connector {
     runAfter: string | null;
     endedAt?: string | null;
     counts?: Record<string, number>;
+    // The cause of a failed first import, a fixed sentence; null in the other states (AIAD-527).
+    message?: string | null;
   };
 }
 

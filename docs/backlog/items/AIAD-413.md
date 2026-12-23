@@ -2,7 +2,7 @@
 key: AIAD-413
 type: task
 title: Close the test and contract gaps of the Notion database list and link API
-status: backlog
+status: ready
 parent: AIAD-356
 labels:
   - backend
@@ -36,3 +36,4 @@ Source: PR #288 review (head 4d99b1a), findings 1, 2, 3, 4 and 6, and open point
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

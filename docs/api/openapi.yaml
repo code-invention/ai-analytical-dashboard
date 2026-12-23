@@ -2859,12 +2859,13 @@ components:
         counts: { type: object, additionalProperties: { type: integer }, description: "Stored records per entity type." }
         firstImport:
           type: object
-          required: [state, runAfter, endedAt, counts]
+          required: [state, runAfter, endedAt, counts, message]
           properties:
             state: { type: string, enum: [none, scheduled, running, succeeded, failed] }
             runAfter: { type: [string, "null"], format: date-time }
             endedAt: { type: [string, "null"], format: date-time }
             counts: { type: object, additionalProperties: { type: integer }, description: "Records the last backfill run stored, per entity (its read count). A backfill that continues from a checkpoint after a failure counts only its last run." }
+            message: { type: [string, "null"], description: "Set when state is failed: the fixed sentence of the cause of the failed backfill, as in RunResult.message. A later run of another kind (the nightly reconcile) does not hide it (AIAD-527). Never an error text." }
     RunResult:
       type: object
       required: [kind, status, startedAt, endedAt, durationMs, failureClass, message]

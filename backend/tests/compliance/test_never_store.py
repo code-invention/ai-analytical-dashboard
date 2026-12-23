@@ -81,12 +81,12 @@ TEAMOS_VALUES = (
 )  # fmt: skip
 # Asana: the task name, the notes, the comments, the custom fields and each detail of a person.
 ASANA_PROJECT, ASANA_OTHER_PROJECT = "515001", "515002"
-ASANA_SECTION = "SYN-ASANA-SECTION-515"  # stored: the section name of a selected project
 # The ID of the project that is not selected is digits only, so the scan cannot look for it: a
 # hash or a time can hold the same digits. The control of the scan test checks the stored list.
 ASANA_VALUES = (
     "SYN-ASANA-TASK-NAME-515", "SYN-ASANA-NOTES-515", "SYN-ASANA-CUSTOM-515",
     "SYN-ASANA-PERSON-515", "asana.person@example.test", "SYN-ASANA-OTHER-SECTION-515",
+    "SYN-ASANA-SECTION-515", "SYN-ASANA-PROJECT-NAME-515",
 )  # fmt: skip
 NEVER_STORE = (
     *MOCO_NEVER_STORE, *JIRA_VALUES, *HUBSPOT_VALUES, *TEAMOS_VALUES, *ASANA_VALUES,
@@ -244,9 +244,14 @@ def _asana_respond(request: httpx.Request) -> httpx.Response:
             "name": ASANA_VALUES[0],
             "completed": False,
             "assignee": person,
+            # A project that is not selected: its ID is not stored. A section name and a
+            # project name in the task are never stored (AIAD-527).
+            "projects": [
+                {"gid": ASANA_PROJECT, "name": ASANA_VALUES[7]},
+                {"gid": ASANA_OTHER_PROJECT, "name": ASANA_VALUES[7]},
+            ],
             "memberships": [
-                {"project": {"gid": ASANA_PROJECT}, "section": {"name": ASANA_SECTION}},
-                # A project that is not selected: its ID and its section name are not stored.
+                {"project": {"gid": ASANA_PROJECT}, "section": {"name": ASANA_VALUES[6]}},
                 {"project": {"gid": ASANA_OTHER_PROJECT}, "section": {"name": ASANA_VALUES[5]}},
             ],
             **extra,
@@ -350,9 +355,9 @@ def test_req077_scan_finds_no_never_store_value_after_a_full_sync(
     for source in HOSTS:
         assert f'"source":"{source}"' in raw
     assert dumped["core.person"] and dumped["core.time_entry"]
-    # Asana: the task is stored with its selected project and that section name only.
+    # Asana: the task is stored with its selected project only, and with no section name.
     assert re.search(rf'"project_gids":\s*\["{ASANA_PROJECT}"\]', raw)
-    assert re.search(rf'"section_names":\s*\["{ASANA_SECTION}"\]', raw)
+    assert '"section_names"' not in raw
     assert _scan(dumped) == []
 
 

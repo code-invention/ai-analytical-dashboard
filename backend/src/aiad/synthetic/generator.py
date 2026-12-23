@@ -361,7 +361,6 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
     """Asana projects (in core and raw) and tasks (raw only; REQ-098). It runs last, so the rows
     of the other sources keep their values."""
     rng = b.rng
-    section_names = ("To do", "In progress", "In review", "Done")
     projects = []
     for i in range(size.asana_projects):
         gid = f"70{i:04d}"
@@ -403,7 +402,6 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
             f"80{i:06d}",
             {
                 "project_gids": [p["source_id"] for p in chosen],
-                "section_names": [rng.choice(section_names) for _ in chosen],
                 "assignee_gid": f"90{rng.randrange(8):04d}",
                 "resource_subtype": "default_task",
                 "completed": done,

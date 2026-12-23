@@ -31,8 +31,9 @@ TASK = {
     "modified_at": "2026-11-02T10:00:00.000Z",
     "due_on": "2026-11-01",
     "custom_fields": [{"gid": "9", "display_value": "SYN-CUSTOM-495"}],
+    "projects": [{"gid": SELECTED}, {"gid": OTHER, "name": "SYN-OTHER-PROJECT"}],
     "memberships": [
-        {"project": {"gid": SELECTED}, "section": {"name": "Doing"}},
+        {"project": {"gid": SELECTED}, "section": {"name": "SYN-SECTION-527"}},
         {"project": {"gid": OTHER, "name": "SYN-OTHER-PROJECT"}, "section": {"name": "Hidden"}},
     ],
 }
@@ -72,8 +73,8 @@ def test_req098_describe_lists_project_and_task_with_the_allow_list() -> None:
     assert description.entities == {
         "project": {"name", "archived", "start_on", "due_on", "created_at", "modified_at"},
         "task": {
-            "project_gids", "section_names", "assignee_gid", "resource_subtype", "completed",
-            "completed_at", "created_at", "modified_at", "due_on",
+            "project_gids", "assignee_gid", "resource_subtype", "completed", "completed_at",
+            "created_at", "modified_at", "due_on",
         },
     }  # fmt: skip
 
@@ -83,11 +84,24 @@ def test_req077_task_mapping_keeps_the_allow_list_and_the_selected_projects_only
     fields = mapping.map_task(TASK, {SELECTED})
     assert set(fields) == mapping.TASK_FIELDS
     assert fields["project_gids"] == [SELECTED]
-    assert fields["section_names"] == ["Doing"]
     assert fields["assignee_gid"] == "7001"
     dumped = repr(fields)
-    for never in ("SYN-TASK-NAME", "SYN-NOTES", "SYN-PERSON", "example.test", "SYN-CUSTOM", OTHER):
+    for never in (
+        "SYN-TASK-NAME", "SYN-NOTES", "SYN-PERSON", "example.test", "SYN-CUSTOM", OTHER,
+        "SYN-SECTION", "SYN-OTHER-PROJECT",
+    ):  # fmt: skip
         assert never not in dumped
+
+
+@pytest.mark.req("REQ-098")
+def test_req098_task_projects_come_from_the_projects_field_not_from_memberships() -> None:
+    # AIAD-527: a section in a membership needs a scope that Asana does not give to OAuth apps.
+    assert "projects.gid" in mapping.TASK_OPT_FIELDS
+    assert not [f for f in mapping.TASK_OPT_FIELDS if f.startswith("memberships")]
+    only_memberships = {k: v for k, v in TASK.items() if k != "projects"}
+    assert mapping.map_task(only_memberships, {SELECTED})["project_gids"] == []
+    twice = {**TASK, "projects": [{"gid": SELECTED}, {"gid": SELECTED}, "bad", {"name": "x"}]}
+    assert mapping.map_task(twice, {SELECTED})["project_gids"] == [SELECTED]
 
 
 @pytest.mark.req("REQ-077")
@@ -101,7 +115,10 @@ def test_req077_project_mapping_drops_notes_and_members() -> None:
 @pytest.mark.req("REQ-077")
 def test_req077_the_opt_fields_name_no_field_outside_the_allow_list() -> None:
     wanted = " ".join((*mapping.TASK_OPT_FIELDS, *mapping.PROJECT_OPT_FIELDS))
-    for banned in ("notes", "custom_fields", "assignee.name", "assignee.email", "name,"):
+    for banned in (
+        "notes", "custom_fields", "assignee.name", "assignee.email", "name,", "memberships",
+        "section",
+    ):  # fmt: skip
         assert banned not in f"{wanted},"
 
 
@@ -122,7 +139,13 @@ async def test_req090_a_pass_calls_workspaces_and_no_user_endpoint() -> None:
     assert all(
         c.url.host == "app.asana.com" and "opt_fields" in c.url.params for c in recorder.calls
     )
-    assert all(c.url.params["opt_fields"] == "gid" for c in recorder.calls)
+    # AIAD-527: the test reads the project and the task with the fields of the sync.
+    fields = {c.url.path: c.url.params["opt_fields"] for c in recorder.calls}
+    assert fields == {
+        "/api/1.0/workspaces": "gid",
+        "/api/1.0/projects": ",".join(mapping.PROJECT_OPT_FIELDS),
+        "/api/1.0/tasks": ",".join(mapping.TASK_OPT_FIELDS),
+    }
 
 
 @pytest.mark.req("REQ-090")

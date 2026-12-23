@@ -97,7 +97,7 @@ export const dataSourcesStrings = {
     retryFailed: 'AIAD could not start a new try. Try again later.',
     retry: 'Try again',
   },
-  importFailed: 'The import stopped. It continues where it stopped.',
+  importFailed: 'The import stopped before it finished.',
   retryFailed: 'Could not start the import. Try again in a moment.',
   reviewClients: (n: number) => `Review clients (${n})`,
   reviewClientsFor: (name: string, n: number) => `Review clients (${n}) from ${name}`,

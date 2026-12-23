@@ -3,7 +3,7 @@ key: AIAD-412
 type: task
 title: "Close the test and contract gaps of the connect API: 501 and 503 paths,
   both 422 shapes and the audit action of two first connects"
-status: backlog
+status: ready
 parent: AIAD-366
 labels:
   - backend
@@ -37,3 +37,4 @@ Source: PR #286 reviews (heads b64dfc0, 8186e38 and ca37b6b).
 
 ## Log
 - 2026-12-08 (planner): created
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

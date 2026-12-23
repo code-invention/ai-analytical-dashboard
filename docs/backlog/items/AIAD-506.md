@@ -3,7 +3,7 @@ key: AIAD-506
 type: task
 title: "External: register the Atlassian OAuth 2.0 app and set its app secrets
   in each environment (Tech Lead and IT Operations)"
-status: backlog
+status: ready
 parent: AIAD-362
 labels:
   - devops
@@ -28,3 +28,4 @@ Brief: [docs/tasks/AIAD-506.md](../../tasks/AIAD-506.md) · Requirements: REQ-09
 ## Log
 - 2026-12-17 (main-session): created
 - 2026-12-17 (orchestrator): 2026-12-17: the Tech Lead registered the Atlassian app. IT Operations reported to the Tech Lead that the three JIRA_OAUTH lines are in .env on Dev (names only). The compose.yaml on the VM does not name them yet. The app is not shared.
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)

@@ -3,7 +3,7 @@ key: AIAD-344
 type: task
 title: Run the eval as a one-off Compose service like migrate, so the api
   container no longer holds AIAD_WORKER_DB_PASSWORD
-status: backlog
+status: ready
 parent: AIAD-53
 labels:
   - devops
@@ -32,3 +32,4 @@ Requirements: REQ-041, REQ-067 · Sprint: not planned (rank 4010, after sprint 3
 ## Log
 - 2026-12-07 (planner): created
 - 2026-12-07 (planner): created on the IT Operations request (Dev facts of 2026-12-07, relayed by the Orchestrator). No sprint label; rank 4010. Not labelled external: the change is in our deploy/ files; IT Operations installs it.
+- 2026-12-23 (main-session): backlog -> ready (dependencies done)
