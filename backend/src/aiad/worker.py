@@ -16,8 +16,9 @@ from aiad.agent.resume import make_resume_handler
 from aiad.ai_provider import build_provider
 from aiad.audit.retention import RETENTION_JOB, run_retention
 from aiad.config import Settings, get_settings
+from aiad.dashboards.seed_job import APP_KIND as SEED_APP_DASHBOARD
 from aiad.dashboards.seed_job import KIND as SEED_DASHBOARDS
-from aiad.dashboards.seed_job import handle_seed
+from aiad.dashboards.seed_job import handle_app_seed, handle_seed
 from aiad.knowledge.index_job import KIND as INDEX_UPDATE
 from aiad.knowledge.index_job import OpenFetcher, PageFetcher, make_index_handler
 from aiad.logging import configure_logging
@@ -77,6 +78,7 @@ def build_registry(
         "aggregate.refresh": handle_refresh,
         "people.match": handle_people_match,
         SEED_DASHBOARDS: handle_seed,
+        SEED_APP_DASHBOARD: handle_app_seed,
         UPLOAD_CLEANUP: make_cleanup_handler(settings.upload_dir),
         WEBHOOK_FETCH: handle_fetch,
         BACKFILL: make_backfill_handler(engine, open_connector),

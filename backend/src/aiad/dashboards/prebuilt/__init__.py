@@ -1,11 +1,15 @@
 """Prebuilt dashboards shipped as spec JSON and loaded by `aiad seed-dashboards` (AIAD-184)
 and created by the `dashboards.seed` job (AIAD-377).
 
+Each connected app has a dashboard of its own, created by the `dashboards.seed_app` job after
+the first successful sync of that app (AIAD-535).
+
 The owner is a system user without roles, so nobody edits the dashboard. Every Management user
 of the tenant gets a view-only share. A new one gets it at the first sign-in (AIAD-386).
 """
 
 import json
+from collections.abc import Mapping
 from importlib import resources
 from typing import Any
 
@@ -18,6 +22,15 @@ SYSTEM_OBJECT_ID = "system:prebuilt-dashboards"
 # The Management Overview. The Capacity and Delivery dashboard went away on 2026-12-15 (Tech
 # Lead): without utilization it showed the widgets of the overview once more (migration 0060).
 PREBUILT_COUNT = 1
+# The spec file of the dashboard of each app, by the source name of its connector. The title in
+# a file is in the title list of `app.ensure_prebuilt_dashboard` (migration 0071).
+APP_DASHBOARDS: Mapping[str, str] = {
+    "moco": "moco.json",
+    "notion": "notion.json",
+    "jira": "jira.json",
+    "hubspot": "hubspot.json",
+    "asana": "asana.json",
+}
 
 
 def _load(file: str) -> tuple[str, list[WidgetSpec]]:
@@ -27,6 +40,10 @@ def _load(file: str) -> tuple[str, list[WidgetSpec]]:
 
 def load_management_overview() -> tuple[str, list[WidgetSpec]]:
     return _load("management_overview.json")
+
+
+def load_app_dashboard(source: str) -> tuple[str, list[WidgetSpec]]:
+    return _load(APP_DASHBOARDS[source])
 
 
 def place_widgets(widgets: list[WidgetSpec]) -> list[dict[str, Any]]:
@@ -50,13 +67,24 @@ async def ensure_prebuilt_dashboards(session: AsyncSession) -> list[str]:
 
     Runs as aiad_worker through the SECURITY DEFINER function (AIAD-377). Never resets.
     """
-    created: list[str] = []
-    for title, widgets in (load_management_overview(),):
-        if await session.scalar(
+    title, widgets = load_management_overview()
+    return [title] if await _ensure(session, title, widgets) else []
+
+
+async def ensure_app_dashboard(session: AsyncSession, source: str) -> bool:
+    """Create the dashboard of one app for the session tenant; False when it exists.
+
+    Same function and role as `ensure_prebuilt_dashboards`. Never resets.
+    """
+    return await _ensure(session, *load_app_dashboard(source))
+
+
+async def _ensure(session: AsyncSession, title: str, widgets: list[WidgetSpec]) -> bool:
+    return bool(
+        await session.scalar(
             _ENSURE, {"title": title, "widgets": json.dumps(place_widgets(widgets))}
-        ):
-            created.append(title)
-    return created
+        )
+    )
 
 
 async def seed_management_overview(engine: AsyncEngine, tenant: str) -> int:

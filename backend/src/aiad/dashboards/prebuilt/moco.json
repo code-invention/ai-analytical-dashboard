@@ -1,0 +1,11 @@
+{
+  "title": "MOCO",
+  "widgets": [
+    {"spec_version": 1, "type": "kpi", "title": "Hours", "query": {"metric": "hours", "dimensions": []}, "layout": {"w": 6, "h": 2}},
+    {"spec_version": 1, "type": "kpi", "title": "Absence days", "query": {"metric": "absence_days", "dimensions": []}, "layout": {"w": 6, "h": 2}},
+    {"spec_version": 1, "type": "bar", "title": "Hours per team", "query": {"metric": "hours", "dimensions": ["team"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "bar", "title": "Hours per person", "query": {"metric": "hours", "dimensions": ["person"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "bar", "title": "Hours per project", "query": {"metric": "hours", "dimensions": ["project"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "bar", "title": "Absence days per person", "query": {"metric": "absence_days", "dimensions": ["person"]}, "layout": {"w": 12, "h": 5}}
+  ]
+}

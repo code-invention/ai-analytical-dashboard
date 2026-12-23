@@ -1,0 +1,8 @@
+{
+  "title": "Notion",
+  "widgets": [
+    {"spec_version": 1, "type": "kpi", "title": "Notion projects", "query": {"metric": "notion_projects", "dimensions": []}, "layout": {"w": 12, "h": 2}},
+    {"spec_version": 1, "type": "bar", "title": "Notion projects per status", "query": {"metric": "notion_projects", "dimensions": ["status"]}, "layout": {"w": 12, "h": 5}},
+    {"spec_version": 1, "type": "bar", "title": "Notion projects per client", "query": {"metric": "notion_projects", "dimensions": ["client"]}, "layout": {"w": 12, "h": 5}}
+  ]
+}

@@ -150,7 +150,9 @@ function ListCard({ title, viewAllLabel, viewAllTo, rows, failed, pending, empty
 function RecentCards() {
   const dashboards = useDashboards();
   const sessions = useSessions();
-  const dashboardRows = (Array.isArray(dashboards.data) ? dashboards.data : []).slice(0, LIST_SIZE).map<Row>((d) => ({
+  // The dashboards of the user and of colleagues come first: the ready dashboards of the apps must not push them out.
+  const boards = [...(Array.isArray(dashboards.data) ? dashboards.data : [])].sort((a, b) => Number(a.prebuilt) - Number(b.prebuilt));
+  const dashboardRows = boards.slice(0, LIST_SIZE).map<Row>((d) => ({
     id: d.id,
     content: (
       <>

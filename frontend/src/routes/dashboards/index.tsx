@@ -8,12 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
-import { toneFor, toneSolidClasses } from '@/components/ui/icon-tile';
+import { IconTile, toneFor, toneSolidClasses } from '@/components/ui/icon-tile';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs } from '@/components/ui/tabs';
 import { useDashboards, type DashboardSummary } from '@/features/dashboards/api';
+import { CATALOG_SOURCES, logoSource } from '@/features/dashboards/catalog';
 import { NewDashboardDialog } from '@/features/dashboards/NewDashboardDialog';
-import { listStrings as l } from '@/features/dashboards/strings';
+import { catalogStrings as cs, listStrings as l } from '@/features/dashboards/strings';
+import { SourceLogo } from '@/features/data-sources/SourceLogo';
 import { dashboardStrings as s } from '@/strings';
 
 type TabId = 'own' | 'shared';
@@ -85,6 +87,41 @@ function DashboardCard({ d }: { d: DashboardSummary }) {
   );
 }
 
+// The dashboard of a connected app has the name of its app (backend `dashboards/prebuilt`).
+const appOf = (title: string) => CATALOG_SOURCES.find((source) => cs.sources[source] === title);
+
+function AppCard({ d }: { d: DashboardSummary }) {
+  const source = appOf(d.title);
+  return (
+    <Card
+      compact
+      interactive
+      className="group relative flex h-full items-center gap-3 active:bg-bg-subtle has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus-ring"
+    >
+      {source ? (
+        <SourceLogo source={logoSource(source)} />
+      ) : (
+        <IconTile tone="neutral" size="lg">
+          <LayoutDashboard strokeWidth={1.75} />
+        </IconTile>
+      )}
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-label text-text-primary">
+          <Link to="/dashboards/$id" params={{ id: d.id }} className="outline-hidden after:absolute after:inset-0">
+            {d.title}
+          </Link>
+        </h3>
+        <p className="mt-0.5 text-caption text-text-secondary">{l.appHint}</p>
+      </div>
+      <ArrowRight
+        aria-hidden="true"
+        className="size-4 shrink-0 text-text-disabled transition-[color,transform] group-hover:translate-x-1 group-hover:text-text-link"
+        strokeWidth={1.75}
+      />
+    </Card>
+  );
+}
+
 function DashboardsPage() {
   const list = useDashboards();
   const [tab, setTab] = useState<TabId>('own');
@@ -93,6 +130,8 @@ function DashboardsPage() {
   const mine = list.data?.filter((d) => d.kind === 'own') ?? [];
   // The system dashboard has its own menu item, so this list holds only what a colleague shared.
   const shared = list.data?.filter((d) => d.kind === 'shared' && !d.prebuilt) ?? [];
+  // The dashboards of the connected apps. The Management Overview is not one of them.
+  const apps = list.data?.filter((d) => d.prebuilt && d.title !== s.overviewTitle) ?? [];
   const items = tab === 'own' ? mine : shared;
   const newButton = (
     <Button onClick={() => setCreating(true)}>
@@ -105,7 +144,7 @@ function DashboardsPage() {
     <>
       <PageHeader
         title={s.listTitle}
-        meta={list.isSuccess ? l.count(mine.length + shared.length) : undefined}
+        meta={list.isSuccess ? l.count(mine.length + shared.length + apps.length) : undefined}
         actions={newButton}
       />
       {list.isPending && (
@@ -127,6 +166,21 @@ function DashboardsPage() {
       )}
       {list.isSuccess && (
         <>
+          {apps.length > 0 && (
+            <section aria-labelledby="app-dashboards-title" className="mb-8">
+              <h2 id="app-dashboards-title" className="text-heading-3 text-text-primary">
+                {l.appsTitle}
+              </h2>
+              <p className="mt-1 text-body text-text-secondary">{l.appsBody}</p>
+              <ul className="mt-4 grid grid-cols-5 gap-4">
+                {apps.map((d) => (
+                  <li key={d.id}>
+                    <AppCard d={d} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <Tabs
             aria-label={l.tabsLabel}
             value={tab}

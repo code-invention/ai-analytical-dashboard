@@ -89,6 +89,35 @@ it('[REQ-033] the tabs show counts and each tab lists its dashboards as cards; t
   expect(within(shared).queryByRole('link', { name: 'Management Overview' })).toBeNull();
 });
 
+it('[REQ-094] the dashboards of the connected apps show above the tabs, each with a link, and count', async () => {
+  routes['GET /api/dashboards'] = () =>
+    Response.json([
+      { id: 'as', title: 'Asana', kind: 'shared', editable: false, prebuilt: true },
+      { id: 'mo', title: 'MOCO', kind: 'shared', editable: false, prebuilt: true },
+      { id: 'a', title: 'Mine', kind: 'own', editable: true, prebuilt: false },
+      overview,
+    ]);
+  const { container } = open('/dashboards');
+  expect(await screen.findByText('3 dashboards')).toBeInTheDocument();
+  const apps = screen.getByRole('region', { name: 'From your apps' });
+  expect(within(apps).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+    ['Asana', '/dashboards/as'],
+    ['MOCO', '/dashboards/mo'],
+  ]);
+  // An app dashboard is in no tab: the tabs hold the dashboards of the user and of colleagues.
+  expect(screen.getByRole('tab', { name: /^My dashboards\s*1$/ })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: /^Shared with me\s*0$/ })).toBeInTheDocument();
+  expect(within(apps).queryByRole('link', { name: 'Management Overview' })).toBeNull();
+  expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+});
+
+it('[REQ-094] without an app dashboard the page has no apps section', async () => {
+  routes['GET /api/dashboards'] = () => Response.json([overview]);
+  open('/dashboards');
+  expect(await screen.findByText('0 dashboards')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'From your apps' })).toBeNull();
+});
+
 it('[REQ-033] an empty list shows the empty state with its action on each tab', async () => {
   routes['GET /api/dashboards'] = () => Response.json([]);
   open('/dashboards');

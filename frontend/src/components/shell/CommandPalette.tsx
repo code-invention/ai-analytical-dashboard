@@ -6,7 +6,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { useClientList } from '@/features/client360/api';
 import { useDashboards } from '@/features/dashboards/api';
 import { cn } from '@/lib/utils';
-import { strings as s } from '@/strings';
+import { dashboardStrings as ds, strings as s } from '@/strings';
 import { navItems } from './nav';
 
 interface Item {
@@ -26,8 +26,8 @@ function useManagementItems(text: string, go: ReturnType<typeof useNavigate>): I
   return useMemo(() => {
     const match = (name: string) => name.toLowerCase().includes(text);
     const boards = (Array.isArray(dashboards.data) ? dashboards.data : [])
-      // The Management Overview is a page of its own in the navigation.
-      .filter((d) => !d.prebuilt && match(d.title))
+      // The Management Overview is a page of its own in the navigation. The dashboards of the apps are not.
+      .filter((d) => !(d.prebuilt && d.title === ds.overviewTitle) && match(d.title))
       .slice(0, MAX_PER_GROUP)
       .map<Item>((d) => ({
         id: `dashboard-${d.id}`,

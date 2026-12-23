@@ -18,7 +18,7 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from aiad.dashboards.seed_job import queue_seed_once
+from aiad.dashboards.seed_job import queue_app_seed_once, queue_seed_once
 from aiad.sync.backfill import OpenConnector
 from aiad.sync.connector_config import source_paused
 from aiad.sync.contract import RawRecord
@@ -124,6 +124,7 @@ async def run_incremental(
     # The run row is closed as success when the block above ends without an error.
     async def queue_seed(session: AsyncSession) -> None:
         await queue_seed_once(session, tenant_id)
+        await queue_app_seed_once(session, tenant_id, source)
 
     # A failure here must not fail the sync; the Admin retry endpoint recovers.
     try:

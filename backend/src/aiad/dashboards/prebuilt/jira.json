@@ -1,0 +1,6 @@
+{
+  "title": "Jira",
+  "widgets": [
+    {"spec_version": 1, "type": "table", "title": "Delivery health per project", "query": {"metric": "delivery_health", "dimensions": ["project"]}, "layout": {"w": 12, "h": 5}}
+  ]
+}

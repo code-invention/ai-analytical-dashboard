@@ -74,6 +74,16 @@ it('[REQ-083] a Management user sees greeting, start cards and recent lists, wit
   expect((await axe(container)).violations).toEqual([]);
 });
 
+it('[REQ-094] the recent list shows the dashboards of the user before the ready dashboards of the apps', async () => {
+  const ready = ['Asana', 'HubSpot', 'Jira', 'MOCO'].map((title) => ({ id: title, title, kind: 'shared', editable: false, prebuilt: true }));
+  const own = ['Plan', 'Sales'].map((title) => ({ id: title, title, kind: 'own', editable: true, prebuilt: false }));
+  stub({ dashboards: [...ready, ...own], sessions: [] });
+  renderHome();
+  const first = await screen.findByRole('link', { name: 'Plan' });
+  const links = within(first.closest('ul') as HTMLElement).getAllByRole('link');
+  expect(links.map((a) => a.textContent)).toEqual(['Plan', 'Sales', 'Asana', 'HubSpot', 'Jira']);
+});
+
 it('[REQ-083] a user without Management or Admin sees no overview card', async () => {
   stub({ roles: ['employee'] });
   renderHome();
