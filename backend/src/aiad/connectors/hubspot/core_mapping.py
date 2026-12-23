@@ -61,7 +61,8 @@ _LINK = text(
 
 # The name and the order of the stage of each deal, from the stored pipeline stages. With more
 # than one pipeline the name starts with the pipeline name, so two stages with the same name
-# stay apart. A deal whose stage is not stored has none. One statement, so it is idempotent.
+# stay apart. A deal whose stage is not stored, or is stored without a name, has no name: a
+# screen then shows the stage ID. One statement, so it is idempotent.
 _LABEL = text(
     "WITH stage AS ("
     " SELECT r.payload ->> 'pipeline_id' AS pipeline, r.payload ->> 'stage_id' AS stage,"
@@ -72,7 +73,8 @@ _LABEL = text(
     " WHERE r.tenant_id = :t AND r.source = :s AND r.entity = 'pipeline_stage'),"
     " named AS ("
     " SELECT pipeline, stage, position,"
-    " CASE WHEN (SELECT count(DISTINCT pipeline) FROM stage) > 1"
+    " CASE WHEN label IS NULL THEN NULL"
+    " WHEN (SELECT count(DISTINCT pipeline) FROM stage) > 1"
     " THEN concat_ws(': ', pipeline_label, label) ELSE label END AS label"
     " FROM stage)"
     " UPDATE core.deal d SET stage_label = named.label, stage_position = named.position"

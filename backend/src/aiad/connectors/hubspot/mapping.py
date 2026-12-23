@@ -40,6 +40,8 @@ DEAL_FIELDS = frozenset(
 )
 OWNER_FIELDS = frozenset({"name", "email", "archived"})
 DEAL_COMPANY_FIELDS = frozenset({"deal_id", "company_id"})
+# `core.deal.stage_position` is the pipeline order times 1000 plus the stage order.
+MAX_POSITION = 999
 PIPELINE_STAGE_FIELDS = frozenset(
     {"pipeline_id", "pipeline_label", "pipeline_position", "stage_id", "label", "position"}
 )
@@ -103,7 +105,11 @@ def _label(value: Any) -> str | None:
 
 
 def _position(value: Any) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
+    """A display order from 0 to `MAX_POSITION`; another value gives no position, so the
+    position of a stage in `core` cannot overflow or run into the next pipeline."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if 0 <= value <= MAX_POSITION else None
 
 
 def pipeline_stages(raw: Mapping[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:

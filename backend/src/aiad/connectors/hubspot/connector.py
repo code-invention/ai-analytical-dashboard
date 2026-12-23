@@ -9,7 +9,8 @@ companies, then deals. The cursor is `<stage>:<after>` (`pipelines:`, `owners:`,
 through the read-only CRM search endpoints, filtered on last modified since `since` (default:
 the last `INCREMENTAL_WINDOW`), and the pipelines and the owner list in full because they are
 small and have no filter. The stage names are an extra: when HubSpot refuses the pipelines read
-(403), the run goes on and the deals keep the stage ID. The idempotent upsert
+(403), the run goes on and the deals keep the stage ID. The reconcile then leaves the stages
+out of its answer, so the stored stages are not taken as deleted. The idempotent upsert
 absorbs the overlap. CRM search returns at most 10,000 results per query, so the incremental
 search pages by ID (`hs_object_id` GT the last ID, never `after`) and its cursor is
 `<stage>:<last_id>`.
@@ -50,8 +51,6 @@ _LIVE_KINDS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
 }
 _STAGES = ("pipelines", "owners", "companies", "deals")
 _PATHS = {"pipelines": PIPELINES, "owners": OWNERS, "companies": COMPANIES, "deals": DEALS}
-# Read in full on every run: small lists without a "modified since" filter.
-_FULL = frozenset({"pipelines", "owners"})
 # The access test reads what the sync cannot do without; the stage names are an extra.
 _PROBED = ("owners", "companies", "deals")
 
@@ -88,11 +87,13 @@ class HubSpotConnector:
         return self._run(cursor, since=start)
 
     async def reconcile(self) -> Mapping[str, frozenset[str]]:
+        """An entity that HubSpot refused to list is left out: it is not reconciled (REQ-009)."""
         ids: dict[str, set[str]] = {name: set() for name in mapping.ALLOWLISTS}
-        async for page in self._run(None, since=None):
+        refused: set[str] = set()
+        async for page in self._run(None, since=None, refused=refused):
             for record in page.records:
                 ids[record.entity].add(record.source_id)
-        return {name: frozenset(values) for name, values in ids.items()}
+        return {name: frozenset(values) for name, values in ids.items() if name not in refused}
 
     async def live_lookup(self, kind: str, ref: str) -> Mapping[str, Any]:
         """Fetch a contact, or the notes, emails or activity linked to it, on demand (REQ-039).
@@ -142,16 +143,39 @@ class HubSpotConnector:
             found.append({name: props.get(name) for name in properties})
         return found
 
-    async def _run(self, cursor: str | None, since: datetime | None) -> AsyncIterator[SyncPage]:
+    async def _pipelines(self) -> list[Mapping[str, Any]] | None:
+        """The deal pipelines with their stages; None when HubSpot refuses the read (403)."""
+        response = await self._client.get(PIPELINES)
+        if response.status_code == 403:
+            logger.warning("hubspot_pipelines_refused")
+            return None
+        response.raise_for_status()
+        return list(response.json().get("results", []))
+
+    async def _run(
+        self, cursor: str | None, since: datetime | None, refused: set[str] | None = None
+    ) -> AsyncIterator[SyncPage]:
+        """`refused` collects the entities that HubSpot did not let the run read."""
         stage, _, after = (cursor or "").partition(":")
         if stage not in _STAGES:
             stage, after = _STAGES[0], ""
         for name in _STAGES[_STAGES.index(stage) :]:
             token: str | None = after or None
             after = ""
+            if name == "pipelines":
+                pipelines = await self._pipelines()
+                if pipelines is None and refused is not None:
+                    refused.add("pipeline_stage")
+                stages = [
+                    RawRecord("pipeline_stage", stage_id, fields)
+                    for row in pipelines or []
+                    for stage_id, fields in mapping.pipeline_stages(row)
+                ]
+                yield SyncPage(stages, self._next(name, None))
+                continue
             while True:
                 rows, token = await self._fetch(name, token, since)
-                listed = name in _FULL or since is None
+                listed = name == "owners" or since is None
                 records = [r for row in rows for r in await self._records(name, row, listed)]
                 yield SyncPage(records, self._next(name, token))
                 if token is None:
@@ -167,13 +191,6 @@ class HubSpotConnector:
     async def _fetch(
         self, stage: str, token: str | None, since: datetime | None
     ) -> tuple[list[Mapping[str, Any]], str | None]:
-        if stage == "pipelines":
-            response = await self._client.get(PIPELINES)
-            if response.status_code == 403:
-                logger.warning("hubspot_pipelines_refused")
-                return [], None
-            response.raise_for_status()
-            return list(response.json().get("results", [])), None
         if stage == "owners" or since is None:
             params: dict[str, Any] = {"limit": PAGE_SIZE}
             if stage != "owners":
@@ -220,11 +237,6 @@ class HubSpotConnector:
     async def _records(
         self, stage: str, row: Mapping[str, Any], listed: bool = True
     ) -> list[RawRecord]:
-        if stage == "pipelines":
-            return [
-                RawRecord("pipeline_stage", stage_id, fields)
-                for stage_id, fields in mapping.pipeline_stages(row)
-            ]
         source_id = str(row.get("id", ""))
         # A non-numeric id would go into the associations URL path, so skip it.
         if not (source_id.isascii() and source_id.isdigit()) or row.get("archived"):
