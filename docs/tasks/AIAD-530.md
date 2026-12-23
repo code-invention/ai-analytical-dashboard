@@ -21,18 +21,24 @@ A deal shows the name of its stage. `core.deal.stage` holds the HubSpot stage ID
 - Synthetic data only in code and tests (ADR-008, REQ-078).
 - No Tech Lead merge path changes.
 
+## Follow-ups from the review of PR #452 (AIAD-289), in this PR
+- A person that only HubSpot knows follows HubSpot: the mapper updates its email, and its name when HubSpot sends one. A person with an identity of another source keeps its name and email (REQ-018).
+- `core.person` (new owners only) is in the table lists of `docs/architecture.md` and `docs/technical/connectors.md`.
+- `docs/technical/data-model.md` states that a removed deal-company link can stay until the nightly reconcile.
+
 ## Out of scope
 - Widgets and metrics for the pipeline (AIAD-531).
 - The win probability of a stage and a currency per deal.
 
 ## Done when
-- [ ] Given a HubSpot account with a pipeline and its stages, when a sync run ends, then each deal has the name and the position of its stage (REQ-006, REQ-016).
-- [ ] Given two pipelines, then the stage name starts with the name of its pipeline.
-- [ ] Given a stage that left `raw.record`, then the next run end clears the stage name of its deals (REQ-009).
-- [ ] Given HubSpot answers 403 to the pipelines read, then the run goes on and stores no stage. Given another error, then the run fails.
-- [ ] Given the access test, then it does not read the pipelines (REQ-090).
-- [ ] Only the names and the display order of a pipeline and its stages are stored (REQ-077).
-- [ ] The Data sources page names the new entity "pipeline stage" and "pipeline stages" (REQ-088).
-- [ ] End-to-end check: `cd backend && uv run pytest -q tests/connectors/hubspot tests/db tests/compliance`
+- [x] Given a HubSpot account with a pipeline and its stages, when a sync run ends, then each deal has the name and the position of its stage (REQ-006, REQ-016).
+- [x] Given two pipelines, then the stage name starts with the name of its pipeline.
+- [x] Given a stage that left `raw.record`, then the next run end clears the stage name of its deals (REQ-009).
+- [x] Given HubSpot answers 403 to the pipelines read, then the run goes on and stores no stage. Given another error, then the run fails.
+- [x] Given the access test, then it does not read the pipelines (REQ-090).
+- [x] Only the names and the display order of a pipeline and its stages are stored (REQ-077).
+- [x] The Data sources page names the new entity "pipeline stage" and "pipeline stages" (REQ-088).
+- [x] Given a person that only HubSpot knows, when HubSpot sends a new name or email, then the person has them. Given a person with a MOCO identity, then its name and email do not change (REQ-018).
+- [x] End-to-end check: `cd backend && uv run pytest -q tests/connectors/hubspot tests/db tests/compliance`
 - [ ] Lint, type check and tests green; CI green; reviewer APPROVE; the `code-host` merge checklist all green (ADR-014).
 - [ ] Item AIAD-530 moved through `in_progress` → `in_review` (with PR link) → `done` with `node scripts/backlog.mjs`.

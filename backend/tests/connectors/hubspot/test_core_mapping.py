@@ -93,10 +93,12 @@ def _clean(migrated_url: str) -> Iterator[None]:
         with engine.begin() as conn:
             for table in ("core.deal", "core.company"):
                 conn.execute(text(f"DELETE FROM {table} WHERE tenant_id = :t"), {"t": TENANT})  # noqa: S608
+            # Every identity of a person with a HubSpot identity, so the person can go too.
             people = conn.execute(
                 text(
-                    "DELETE FROM core.person_identity WHERE tenant_id = :t"
-                    " AND source = 'hubspot' RETURNING person_id"
+                    "DELETE FROM core.person_identity WHERE tenant_id = :t AND person_id IN"
+                    " (SELECT person_id FROM core.person_identity WHERE tenant_id = :t"
+                    " AND source = 'hubspot') RETURNING person_id"
                 ),
                 {"t": TENANT},
             ).scalars()
@@ -131,6 +133,10 @@ async def _label(engine: AsyncEngine) -> int:
     return await run_job(engine, TENANT, lambda s: label_deal_stages(s, TENANT))
 
 
+OWNER_PERSON = (
+    "SELECT p.name, p.email, i.email FROM core.person_identity i JOIN core.person p"
+    " ON p.id = i.person_id WHERE i.tenant_id = :t AND i.source = 'hubspot'"
+)
 STAGE_OF = (
     "SELECT source_id, stage_label, stage_position FROM core.deal"
     " WHERE tenant_id = :t ORDER BY source_id"
@@ -342,13 +348,13 @@ async def test_req006_a_deal_without_a_name_or_an_owner_still_counts(
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-018")
-async def test_req018_an_owner_with_a_person_changes_the_identity_email_and_not_the_person(
+async def test_req018_an_owner_of_a_moco_person_changes_the_identity_email_and_not_the_person(
     worker_engine: AsyncEngine, migrated_url: str
 ) -> None:
     await _page(worker_engine, [_owner()])
     engine = create_engine(migrated_url)
     with engine.begin() as conn:
-        # The people matching moved the identity to the MOCO person; here a rename stands in.
+        # What the people matching leaves: one person with a MOCO and a HubSpot identity.
         conn.execute(
             text(
                 "UPDATE core.person SET name = 'Synthetic MOCO Person' WHERE tenant_id = :t"
@@ -356,15 +362,36 @@ async def test_req018_an_owner_with_a_person_changes_the_identity_email_and_not_
             ),
             {"t": TENANT},
         )
+        conn.execute(
+            text(
+                "INSERT INTO core.person_identity (tenant_id, person_id, source, external_id,"
+                " email) SELECT tenant_id, person_id, 'moco', 'm-1', email"
+                " FROM core.person_identity WHERE tenant_id = :t AND source = 'hubspot'"
+            ),
+            {"t": TENANT},
+        )
     engine.dispose()
     counts = await _page(worker_engine, [_owner(name="Renamed", email="new@example.test")])
     assert (counts.upserted, counts.skipped) == (1, 0)
-    found = _rows(
-        migrated_url,
-        "SELECT p.name, p.email, i.email FROM core.person_identity i JOIN core.person p"
-        " ON p.id = i.person_id WHERE i.tenant_id = :t AND i.source = 'hubspot'",
-    )
-    assert found == [("Synthetic MOCO Person", EMAIL, "new@example.test")]
+    assert _rows(migrated_url, OWNER_PERSON) == [
+        ("Synthetic MOCO Person", EMAIL, "new@example.test")
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-006")
+async def test_req006_a_person_that_only_hubspot_knows_follows_the_name_and_email_of_hubspot(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _page(worker_engine, [_owner(name=None)])
+    assert _rows(migrated_url, OWNER_PERSON) == [("HubSpot owner 501", EMAIL, EMAIL)]
+    await _page(worker_engine, [_owner(name="Synthetic Owner", email="new@example.test")])
+    assert _rows(migrated_url, OWNER_PERSON) == [
+        ("Synthetic Owner", "new@example.test", "new@example.test")
+    ]
+    # HubSpot sends no name: the person keeps the name that it has.
+    await _page(worker_engine, [_owner(name=None, email=None)])
+    assert _rows(migrated_url, OWNER_PERSON) == [("Synthetic Owner", None, None)]
 
 
 @pytest.mark.integration
