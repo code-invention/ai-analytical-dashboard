@@ -2,11 +2,12 @@
 key: AIAD-526
 type: task
 title: Accept the GHSA alias of the orjson finding in the sbom and image scans
-status: in_progress
+status: in_review
 labels:
   - devops
   - risk:high
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/450
 ---
 ## Goal
 The `ci` run on `development` passes again, so the Dev deploy runs. Since 2026-12-23 the Grype database reports the accepted orjson finding under its GitHub advisory ID `GHSA-x24x-6cph-g679`. The GitHub advisory names `CVE-2026-120506` as its CVE, with the same package (orjson 3.13.0) and no fixed version. The `sbom` rule and the image scan allow-list name only the CVE ID, so the `sbom` job of `c334f823` (PR 449) failed and `deploy-dev` did not deploy. The Tech Lead approved the fix on 2026-12-23. The decision of ADR-018 does not change: the same finding, the same package, version, image and end date.
@@ -27,3 +28,4 @@ The `ci` run on `development` passes again, so the Dev deploy runs. Since 2026-1
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): Tech Lead approved the fix on 2026-12-23. deploy/tests pass locally (97 passed, 27 skipped).
+- 2026-12-23 (main-session): in_progress -> in_review
