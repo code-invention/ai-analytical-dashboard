@@ -38,6 +38,7 @@ TABLES_0004 = (
     "source_ref",
     "link_suggestion",
 )
+TABLES_0068 = ("work_item", "work_item_project")
 NEVER_STORE = ("iban", "credit", "address", "birth", "salary", "absence_type", "description")
 
 SEED = """
@@ -174,7 +175,7 @@ def test_req016_no_core_policy_uses_cmd_all(conn: Connection) -> None:
 def test_req016_models_match_the_migrated_columns(conn: Connection) -> None:
     inspector = inspect(conn)
     models = [t for t in Base.metadata.sorted_tables if t.schema == "core"]
-    assert {t.name for t in models} == set(TABLES) | set(TABLES_0004)
+    assert {t.name for t in models} == set(TABLES) | set(TABLES_0004) | set(TABLES_0068)
     for table in models:
         db_columns = {c["name"] for c in inspector.get_columns(table.name, schema="core")}
         assert {c.name for c in table.columns} == db_columns

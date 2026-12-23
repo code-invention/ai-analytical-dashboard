@@ -22,7 +22,7 @@ The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does 
 
 - Claude usage connector (REQ-044) and GitHub activity connector (REQ-045), both Could.
 - Webhooks (REQ-014, Could). The route is built and off by default (`WEBHOOKS_ENABLED`).
-- Asana tasks and people in `core`, an Asana metric and an Asana live lookup (decision D1, architecture section 5.3).
+- Asana people in `core`, an Asana metric (AIAD-533) and an Asana live lookup (decision D1, architecture section 5.3). Asana tasks are in `core.work_item` since AIAD-532.
 
 **Built, and closed until a check with the registered app:** the sign-in for Jira and HubSpot (section 7).
 
@@ -83,13 +83,13 @@ The Asana connector reads two entities (architecture, section 5.3). Each request
 | Entity | Stored fields | Goes to |
 | --- | --- | --- |
 | `project` | ID, name, archived flag, start date, due date, created and modified time | `raw.record` and `core.project` (`source = 'asana'`) |
-| `task` | ID, the IDs of its selected projects, the section name in each of them, assignee ID, subtype, completed flag, completed time, created and modified time, due date | `raw.record` only |
+| `task` | ID, the IDs of its selected projects, the section name in each of them, assignee ID, subtype, completed flag, completed time, created and modified time, due date | `raw.record`, and `core.work_item` with one row in `core.work_item_project` for each selected project (subtype, completed flag and time, created time and due date only; AIAD-532) |
 
 Rules:
 
 - A tenant has one Asana workspace. The Admin selects the projects in step 3 of the connect dialog.
 - A task in two selected projects is one record. The record lists only the selected projects.
-- When the Admin deselects a project, or Asana deletes it, the reconcile removes that project from each stored task that stays in another selected project: the project ID and the section name of that project leave the record (AIAD-514). The reconcile does not do this when its delete guard stops the run.
+- When the Admin deselects a project, or Asana deletes it, the reconcile removes that project from each stored task that stays in another selected project: the project ID and the section name of that project leave the record (AIAD-514), and the link of the work item to that project leaves `core.work_item_project`. The reconcile does not do this when its delete guard stops the run.
 - A backfill reads, for each selected project, the open tasks and the tasks that were completed in the last 24 months. An incremental run reads the project again and then the tasks that changed.
 - A project that Asana deleted (answer 404) is skipped, and the reconcile removes it with its tasks. An answer 403 fails the run, and nothing is removed.
 - A sync run fails when Asana returns none of the selected projects.

@@ -22,6 +22,8 @@ TABLES = (
     "core.dataset_row",
     "core.source_ref",
     "core.link_suggestion",
+    "core.work_item",
+    "core.work_item_project",
 )
 NEVER_STORE = ("iban", "credit", "address", "birth", "salary", "absence_type", "description")
 VECTOR = "[" + ",".join(["0.1"] * 1536) + "]"
@@ -69,6 +71,10 @@ INSERT INTO core.source_ref (tenant_id, source, source_id, entity_type, entity_i
 INSERT INTO core.link_suggestion (tenant_id, source, source_id, entity_type, entity_id,
     confidence, reason)
   VALUES (:t, 'hubspot', 'co1', 'client', 'PFX-0000-0000-0000-00000000c001', 0.9, 'same name');
+INSERT INTO core.work_item (id, tenant_id, source, source_id, kind)
+  VALUES ('PFX-0000-0000-0000-00000000a401', :t, 'asana', 'w1', 'default_task');
+INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)
+  VALUES (:t, 'PFX-0000-0000-0000-00000000a401', 'PFX-0000-0000-0000-00000000b001');
 """.replace("'VECTOR'", "'" + VECTOR + "'")
 SET_CONTEXT = "SELECT set_config('app.tenant_id', :t, true), set_config('app.roles', :r, true)"
 
@@ -294,6 +300,9 @@ def test_req066_worker_update_and_delete_skip_foreign_rows(conn: Connection, tab
         " ('code-invention', 'hubspot', 'y', '00000002-0000-0000-0000-00000000d001', 'x')",
         "INSERT INTO core.dataset_row (tenant_id, dataset_id, row_number, data) VALUES"
         " ('code-invention', '00000002-0000-0000-0000-00000000a301', 2, '{}')",
+        "INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id) VALUES"
+        " ('code-invention', '00000001-0000-0000-0000-00000000a401',"
+        " '00000002-0000-0000-0000-00000000b001')",
     ],
 )
 def test_req066_child_row_cannot_reference_another_tenants_parent(

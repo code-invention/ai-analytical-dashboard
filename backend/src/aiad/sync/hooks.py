@@ -1,6 +1,6 @@
 """Per-source steps around the generic run loop (AIAD-270, REQ-007, REQ-086).
 
-MOCO, TeamOS, Jira, HubSpot and Asana (projects only) map into `core` today, so the loop stays
+MOCO, TeamOS, Jira, HubSpot and Asana map into `core` today, so the loop stays
 source-free: it calls the hooks the source registered. A hook runs in the same transaction as
 the page raw write, so a mapping error rolls the page back and the run fails with its cursor
 unchanged.

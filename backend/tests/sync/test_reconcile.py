@@ -39,6 +39,8 @@ TABLES = (
     "core.sprint",
     "core.deal",
     "core.company",
+    "core.work_item_project",
+    "core.work_item",
     "core.project",
     "core.person_identity",
     "core.person",
@@ -965,6 +967,21 @@ def _asana_task(
     if sections is not None:
         payload["section_names"] = list(sections)
     _exec(url, sql, t=T, i=gid, p=json.dumps(payload))
+    # The same task in core, as the mapper leaves it: a work item and a link for each project.
+    _exec(
+        url,
+        "INSERT INTO core.work_item (tenant_id, source, source_id) VALUES (:t, 'asana', :i)",
+        t=T,
+        i=gid,
+    )
+    link = (
+        "INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)"
+        " SELECT w.tenant_id, w.id, p.id FROM core.work_item w JOIN core.project p"
+        " ON p.tenant_id = w.tenant_id AND p.source = 'asana' AND p.source_id = :g"
+        " WHERE w.tenant_id = :t AND w.source = 'asana' AND w.source_id = :i"
+    )
+    for project in projects:
+        _exec(url, link, t=T, i=gid, g=project)
 
 
 def _asana_stored(url: str, gid: str) -> tuple[dict[str, Any], str]:
@@ -995,6 +1012,17 @@ def _core_asana(url: str) -> list[str]:
     return _col(url, sql, t=T)
 
 
+def _core_asana_tasks(url: str) -> list[str]:
+    """Each Asana work item in core with the projects of its links, as `task:project,project`."""
+    sql = (
+        "SELECT w.source_id || ':' || COALESCE(string_agg(p.source_id, ',' ORDER BY p.source_id),"
+        " '') FROM core.work_item w LEFT JOIN core.work_item_project l ON l.work_item_id = w.id"
+        " LEFT JOIN core.project p ON p.id = l.project_id WHERE w.tenant_id = :t"
+        " GROUP BY w.source_id ORDER BY 1"
+    )
+    return _col(url, sql, t=T)
+
+
 @pytest.mark.integration
 @pytest.mark.req("REQ-009")
 async def test_req009_asana_a_task_that_left_every_selected_project_or_was_deleted_is_removed(
@@ -1007,6 +1035,7 @@ async def test_req009_asana_a_task_that_left_every_selected_project_or_was_delet
     assert _raw_ids(migrated_url, "asana", "task") == ["t1"]
     assert _raw_ids(migrated_url, "asana", "project") == ["1001"]
     assert _core_asana(migrated_url) == ["1001"]
+    assert _core_asana_tasks(migrated_url) == ["t1:1001"]
     assert _runs_of(migrated_url, "asana") == ["success:"]
 
 
@@ -1034,6 +1063,8 @@ async def test_req009_asana_a_deselected_project_leaves_raw_and_core_with_its_ow
     assert _raw_ids(migrated_url, "asana", "project") == ["1001"]
     assert _core_asana(migrated_url) == ["1001"]
     assert _raw_ids(migrated_url, "asana", "task") == ["t1", "t3"]
+    # The task of both projects stays and loses the link to the project that left.
+    assert _core_asana_tasks(migrated_url) == ["t1:1001", "t3:1001"]
     for table in ("source_ref", "link_suggestion"):
         sql = f"SELECT count(*) FROM core.{table} WHERE tenant_id = :t"  # noqa: S608
         assert _col(migrated_url, sql, t=T) == [0]
@@ -1051,6 +1082,7 @@ async def test_req009_asana_the_guard_stops_a_large_loss_and_records_the_counts(
     await _stopped(worker_engine, "asana", _asana_listing({"1001"}, set(ids[9:])))
     assert len(_raw_ids(migrated_url, "asana", "task")) == 30
     assert _core_asana(migrated_url) == ["1001"]
+    assert len(_core_asana_tasks(migrated_url)) == 30
     assert _runs_of(migrated_url, "asana") == ["failed:MassDeleteStopped"]
     counts = "SELECT counts FROM app.sync_run WHERE tenant_id = :t AND source = 'asana'"
     (found,) = _col(migrated_url, counts, t=T)
@@ -1083,6 +1115,7 @@ async def test_req009_asana_a_confirmed_deselect_skips_the_guard_for_its_rows_on
     assert _raw_ids(migrated_url, "asana", "task") == sorted(kept)
     assert _raw_ids(migrated_url, "asana", "project") == ["1002"]
     assert _core_asana(migrated_url) == ["1002"]
+    assert _core_asana_tasks(migrated_url) == [f"{task}:1002" for task in sorted(kept)]
 
 
 @pytest.mark.integration
