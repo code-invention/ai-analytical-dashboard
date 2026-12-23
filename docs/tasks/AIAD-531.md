@@ -1,7 +1,7 @@
 # AIAD-531: Show open deals, open deal value and deals per stage and owner as dashboard widgets
 
 **Story:** AIAD-18 · **Requirement IDs:** REQ-018, REQ-019, REQ-020, REQ-024, REQ-028, REQ-033, REQ-077 · **Labels:** backend, frontend, data · **Estimate:** M
-**Risk:** risk:medium — A migration adds one curated view. The view shows the name of the deal owner (personal data) to Management, under the same row-level security as the other curated views. No change to stored data and no auth change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Risk:** risk:high — Personal data. A migration adds one curated view that shows the name of the deal owner to Management and to the chat model, under the same row-level security as the other curated views. The follow-up of AIAD-530 changes which `core.person` rows the HubSpot sync updates. No auth change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-289, AIAD-530
 **Branch:** `feat/AIAD-531-hubspot-pipeline-widgets` off `development` · **Approx. changed lines:** 450 of code and tests, plus docs
 **Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator).

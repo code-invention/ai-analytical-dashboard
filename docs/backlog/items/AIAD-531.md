@@ -9,7 +9,7 @@ labels:
   - backend
   - frontend
   - data
-  - risk:medium
+  - risk:high
 estimate: M
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/454
 ---
