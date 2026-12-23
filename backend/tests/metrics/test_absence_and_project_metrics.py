@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 import pytest
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.exc import DBAPIError
 
 from db.conftest import migrated_url, owner_url  # noqa: F401
 from metrics.test_curated_delivery import _as_role
@@ -267,6 +268,20 @@ def test_req066_the_views_show_only_the_tenant_rows_and_only_to_management(
     assert _visible(engine, view, "aiad_app", OTHER, "management") == other
     assert _visible(engine, view, "aiad_app", T, "admin") == 0
     assert _visible(engine, view, "aiad_app", T, "") == 0
+    engine.dispose()
+
+
+@pytest.mark.req("REQ-067")
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize("view", ["curated.v_absence_day", "curated.v_absence_daily"])
+def test_req077_the_database_refuses_the_chat_role_on_an_absence_view(
+    seeded: str, view: str
+) -> None:
+    engine = create_engine(seeded)
+    with pytest.raises(DBAPIError, match="permission denied"):
+        _visible(engine, view, "aiad_ai", T, "management")
+    # The other curated views stay open for the chat role.
+    assert _visible(engine, "curated.v_source_project", "aiad_ai", T, "management") == 5
     engine.dispose()
 
 

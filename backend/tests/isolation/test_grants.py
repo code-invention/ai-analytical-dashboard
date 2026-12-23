@@ -13,6 +13,8 @@ pytestmark = pytest.mark.integration
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 WRITE = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
 AUDIT_TABLE = "app.audit_event"
+# The absence days of each person: the chat role has no grant on these views (migration 0071).
+NOT_FOR_THE_CHAT = {"curated.v_absence_day", "curated.v_absence_daily"}
 
 
 _COLUMN_LEVEL = ("SELECT", "INSERT", "UPDATE", "REFERENCES")
@@ -51,7 +53,8 @@ def test_req067_aiad_ai_has_select_on_curated_only(owner_engine: Engine) -> None
     assert {rel for _, rel in granted if not rel.startswith("curated.")} == set()
     if not curated:
         pytest.skip("curated has no relations yet; the full grant match runs with the first view")
-    assert granted == {("SELECT", rel) for rel in curated}
+    assert NOT_FOR_THE_CHAT <= curated
+    assert granted == {("SELECT", rel) for rel in curated - NOT_FOR_THE_CHAT}
 
 
 @pytest.mark.req("REQ-067")
