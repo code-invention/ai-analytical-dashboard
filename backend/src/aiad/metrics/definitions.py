@@ -79,8 +79,8 @@ DEFINITIONS = (
         "open_tasks",
         "Open tasks",
         "asana",
-        "The number of Asana tasks that are not completed, in the selected Asana projects."
-        " A task of two projects counts in each project, and once in the total.",
+        "The number of Asana tasks that are not completed. A task of two projects counts in"
+        " each project, and once in the total.",
     ),
     Definition(
         "overdue_tasks",

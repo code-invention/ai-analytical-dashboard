@@ -355,6 +355,22 @@ def test_req024_a_spec_whose_query_fits_its_type_passes(
             {"metric": "deals_by_status", "dimensions": ["person"]},
             "metric deals_by_status has no parts of one total",
         ),
+        # A task of two projects is in both rows: the rows add up to more than the total.
+        (
+            "donut",
+            {"metric": "open_tasks", "dimensions": ["project"]},
+            "metric open_tasks has no parts of one total",
+        ),
+        (
+            "donut",
+            {"metric": "overdue_tasks", "dimensions": ["project"]},
+            "metric overdue_tasks has no parts of one total",
+        ),
+        (
+            "donut",
+            {"metric": "task_status", "dimensions": ["project"]},
+            "metric task_status has no parts of one total",
+        ),
     ],
 )
 def test_req024_a_spec_whose_query_does_not_fit_its_type_is_rejected(

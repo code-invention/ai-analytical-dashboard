@@ -3,7 +3,7 @@ from collections import Counter
 from typing import Any
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from aiad.cli import main
@@ -204,6 +204,33 @@ def test_req078_cli_passes_the_options_to_the_seeder(
     assert calls[0] == ("eval", 6, "small", {"seed": DEFAULT_SEED, "with_never_store": True})
     assert calls[1] == ("disposed",)
     assert "client: 5 inserted" in capsys.readouterr().out
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+async def test_req098_a_reseed_links_the_work_items_that_have_other_ids(
+    worker_engine: AsyncEngine, tenants: tuple[str, ...], migrated_url: str
+) -> None:
+    """A tenant seeded before the generator wrote work items has them from migration 0068."""
+    tenant = {"t": tenants[0]}
+    await seed_synthetic(worker_engine, tenants[0], 3, "small", with_never_store=True)
+    links = "SELECT count(*) FROM core.work_item_project WHERE tenant_id = :t"
+    owner = create_engine(migrated_url)
+    with owner.begin() as conn:
+        expected = conn.execute(text(links), tenant).scalar_one()
+        conn.execute(text("DELETE FROM core.work_item_project WHERE tenant_id = :t"), tenant)
+        # As the backfill does: the same tasks, each with another ID.
+        conn.execute(
+            text("UPDATE core.work_item SET id = gen_random_uuid() WHERE tenant_id = :t"), tenant
+        )
+
+    again = await seed_synthetic(worker_engine, tenants[0], 3, "small", with_never_store=True)
+
+    assert expected > 0
+    assert (again["work_item"], again["work_item_project"]) == (0, expected)
+    with owner.connect() as conn:
+        assert conn.execute(text(links), tenant).scalar_one() == expected
+    owner.dispose()
 
 
 @pytest.mark.integration

@@ -455,6 +455,8 @@ async def seed_synthetic(
         for name, model in MODELS:
             table: Table = model.__table__  # type: ignore[assignment]
             data = rows[name]
+            if name == "work_item_project":
+                data = await _links_to_stored_work_items(session, rows)
             inserted[name] = 0
             for i in range(0, len(data), BATCH):
                 statement = pg_insert(table).on_conflict_do_nothing().returning(table.c.tenant_id)
@@ -464,6 +466,22 @@ async def seed_synthetic(
         return inserted
 
     return await run_job(engine, tenant, job)
+
+
+async def _links_to_stored_work_items(session: AsyncSession, rows: Rows) -> list[dict[str, Any]]:
+    """The project links, each with the stored ID of its work item (RLS scopes the tenant).
+
+    The insert never changes a stored row. A tenant that was seeded before the generator wrote
+    work items has them from the backfill of migration 0068, with other IDs. A link with the
+    generated ID then breaks its foreign key, and the whole seed rolls back.
+    """
+    found = await session.execute(text("SELECT source, source_id, id FROM core.work_item"))
+    stored = {(source, source_id): item_id for source, source_id, item_id in found}
+    keys = {item["id"]: (item["source"], item["source_id"]) for item in rows["work_item"]}
+    return [
+        {**link, "work_item_id": stored[keys[link["work_item_id"]]]}
+        for link in rows["work_item_project"]
+    ]
 
 
 async def refresh_planted_chunk(session: AsyncSession, tenant: str, rows: Rows) -> int:
