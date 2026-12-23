@@ -128,6 +128,7 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_budget_burn` | View | Budget burn per project. | 0014 |
 | `curated.v_pipeline` | View | Pipeline (deals). No application code reads it since AIAD-531. | 0023 |
 | `curated.v_deal` | View | One row per HubSpot deal: name, status (`open`, `won`, `lost`), amount, close date, stage name and stage position, owner name, company name and client ID. The deal metrics of the widget queries and their drill-down read this view. | 0067 |
+| `curated.v_work_item` | View | One row per Asana task and project: subtype, completed flag and time, created time, due date, overdue flag, project name and client ID. No task name and no person. The task metrics of the widget queries and their drill-down read this view. | 0069 |
 | `curated.v_delivery_health` | View | Delivery health per project, with the name of the project. | 0023, 0060 |
 | `curated.v_entity_name` | View | Person name and ID, read by `resolve_entity`. | 0031, 0036 |
 | `curated.v_knowledge_chunk` | View | Chunks, read by `search_knowledge`. | 0022 |

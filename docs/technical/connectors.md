@@ -22,7 +22,7 @@ The host allow-list is in `backend/src/aiad/sync/http.py`. A base URL that does 
 
 - Claude usage connector (REQ-044) and GitHub activity connector (REQ-045), both Could.
 - Webhooks (REQ-014, Could). The route is built and off by default (`WEBHOOKS_ENABLED`).
-- Asana people in `core`, an Asana metric (AIAD-533) and an Asana live lookup (decision D1, architecture section 5.3). Asana tasks are in `core.work_item` since AIAD-532.
+- Asana people in `core` and an Asana live lookup (decision D1, architecture section 5.3). Asana tasks are in `core.work_item` since AIAD-532, and the task metrics read them through `curated.v_work_item` since AIAD-533.
 
 **Built, and closed until a check with the registered app:** the sign-in for Jira and HubSpot (section 7).
 

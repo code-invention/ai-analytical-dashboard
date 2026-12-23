@@ -202,6 +202,7 @@ If you selected a value, the heading also shows the name of that value.
 The panel shows the records that match the value and the filters.
 The records show names, for example the person, the team and the project of a time entry.
 A deal shows its name, its stage, its status, its amount, its close date, its owner and its company.
+An Asana task shows its project, its type, its due date, its dates of creation and completion, and if it is overdue or completed. It shows no name. A task of two projects is one record for each project.
 A value without an ID, for example **No team**, has no records.
 
 If there are too many records, the panel shows only the first records.
@@ -242,7 +243,7 @@ The dialog **Add a widget** opens.
 The dialog lists the ready widgets of each connected source, for example **Hours per team** from MOCO.
 Select **Add** next to a widget. The widget appears on the dashboard, and the button shows **Added**.
 You can add more than one widget. Select **Done** to close the dialog.
-A Jira or HubSpot widget shows only when that source is connected.
+A Jira, HubSpot or Asana widget shows only when that source is connected.
 
 HubSpot has these ready widgets:
 
@@ -251,6 +252,15 @@ HubSpot has these ready widgets:
 - **Deals per owner**: a table with one row for each deal owner. It shows the open deals, the won deals, the lost deals and the open deal value. Deals without an owner are in the row **No person**.
 
 A stage shows its HubSpot name after the first sync that reads the pipelines. Before that, it shows its HubSpot ID.
+
+Asana has these ready widgets:
+
+- **Open tasks** and **Overdue tasks**: one number each.
+- **Open tasks per project**: one bar for each Asana project.
+- **Tasks per project**: a table with one row for each Asana project. It shows the open tasks, the overdue tasks and the completed tasks.
+
+The Asana widgets show counts only. AIAD does not store the name of a task or the name of its assignee.
+A task that is in two projects counts in each project, and one time in the total.
 
 For a widget with a target, a comparison period or an uploaded dataset, select **Custom widget**.
 Enter or choose these fields:
@@ -262,7 +272,7 @@ Enter or choose these fields:
 If you choose **Synced metric**:
 
 - **Metric**: choose one metric.
-- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person**, **Project** or **Stage**, where the metric has them. A deal metric has **Stage** and **Person**. The person is the deal owner.
+- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person**, **Project** or **Stage**, where the metric has them. A deal metric has **Stage** and **Person**. The person is the deal owner. A task metric has **Project**.
 - **Comparison period** (KPI only, and only for a metric with a time axis): choose **No comparison**, **Previous period** or **Same period last year**.
 - **Target** (KPI only): enter a number, for example 120 or 0.8.
 
@@ -322,6 +332,9 @@ The table lists these metrics:
 | Open deals | HubSpot | The number of HubSpot deals that are not closed. HubSpot decides when a deal is closed: its stage is a won stage or a lost stage. A chart shows the stages in the order of the pipeline. |
 | Open deal value | HubSpot | The sum of the amounts of all open HubSpot deals. A deal without an amount adds nothing. Amounts in different currencies are added as they are. |
 | Deals by status | HubSpot | Four figures for each deal owner or stage: the open deals, the won deals, the lost deals, and the sum of the amounts of the open deals. |
+| Open tasks | Asana | The number of Asana tasks that are not completed, in the selected Asana projects. A task of two projects counts in each project, and once in the total. |
+| Overdue tasks | Asana | The number of open Asana tasks with a due date before today. |
+| Tasks by status | Asana | Three figures for each Asana project: the open tasks, the overdue tasks and the completed tasks. The completed tasks start 24 months before the first import. |
 | Delivery health | Jira | Three figures for each Jira project: the overdue share, the sprint completion and the open bugs. |
 
 The page is read-only.
