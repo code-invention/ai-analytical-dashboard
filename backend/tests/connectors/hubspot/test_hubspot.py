@@ -10,7 +10,7 @@ import pytest
 import respx
 
 from aiad.connectors.hubspot.connector import POST_ALLOWLIST, HubSpotConnector
-from aiad.connectors.hubspot.mapping import ALLOWLISTS
+from aiad.connectors.hubspot.mapping import ALLOWLISTS, pipeline_stages
 from aiad.sync.budget import RequestBudget
 from aiad.sync.contract import Connector, RawRecord
 from aiad.sync.http import SourceClient
@@ -60,6 +60,23 @@ DEAL = {
     "notes": [{"body": "private note"}],
     "emails": [{"subject": "private subject"}],
 }
+PIPELINE = {
+    "id": "default",
+    "label": "Sales Pipeline",
+    "displayOrder": 0,
+    "archived": False,
+    "stages": [
+        {
+            "id": "proposal",
+            "label": "Proposal sent",
+            "displayOrder": 1,
+            "archived": False,
+            "metadata": {"isClosed": "false", "probability": "0.4"},
+        },
+        {"id": "closedwon", "label": " Closed won ", "displayOrder": 2, "archived": False},
+        {"id": "oldstage", "label": "Old stage", "displayOrder": 3, "archived": True},
+    ],
+}
 
 
 def page(rows: list[dict[str, Any]], after: str | None = None) -> httpx.Response:
@@ -71,6 +88,8 @@ def page(rows: list[dict[str, Any]], after: str | None = None) -> httpx.Response
 
 def respond(request: httpx.Request) -> httpx.Response:
     path, params = request.url.path, dict(request.url.params)
+    if path == "/crm/v3/pipelines/deals":
+        return page([PIPELINE])
     if path == "/crm/v3/owners":
         return page([OWNER])
     if path == "/crm/v3/objects/companies":
@@ -160,6 +179,35 @@ async def test_req006_backfill_stores_owners_companies_deals_and_links(
         ("21-11", {"deal_id": "21", "company_id": "11"})
     ]
     assert {r.source_id for r in by_entity["deal"]} == {"21", "22"}
+    assert [
+        (r.source_id, s)
+        for r, s in zip(
+            by_entity["pipeline_stage"], stored(by_entity["pipeline_stage"]), strict=True
+        )
+    ] == [
+        (
+            "default:proposal",
+            {
+                "pipeline_id": "default",
+                "pipeline_label": "Sales Pipeline",
+                "pipeline_position": 0,
+                "stage_id": "proposal",
+                "label": "Proposal sent",
+                "position": 1,
+            },
+        ),
+        (
+            "default:closedwon",
+            {
+                "pipeline_id": "default",
+                "pipeline_label": "Sales Pipeline",
+                "pipeline_position": 0,
+                "stage_id": "closedwon",
+                "label": "Closed won",
+                "position": 2,
+            },
+        ),
+    ]
 
 
 @pytest.mark.req("REQ-006")
@@ -209,7 +257,7 @@ async def test_req006_cursor_resumes_at_the_stage_and_token(router: respx.MockRo
 async def test_req006_page_cursors_chain_across_stages(router: respx.MockRouter) -> None:
     conn, _ = build(router)
     cursors = [p.next_cursor async for p in conn.backfill(None)]
-    assert cursors == ["companies:", "deals:", "deals:p2", None]
+    assert cursors == ["owners:", "companies:", "deals:", "deals:p2", None]
 
 
 @pytest.mark.req("REQ-006")
@@ -222,6 +270,7 @@ async def test_req006_archived_rows_are_skipped_and_reconcile_lists_ids(
         "company": frozenset({"11"}),
         "deal": frozenset({"21", "22"}),
         "deal_company": frozenset({"21-11"}),
+        "pipeline_stage": frozenset({"default:proposal", "default:closedwon"}),
     }
     assert await conn._records("deals", {"id": "9", "archived": True}) == []
     assert await conn._records("deals", {"id": "../9"}) == []
@@ -272,7 +321,8 @@ async def test_req006_incremental_search_pages_by_id_past_the_10000_limit(
     pages = [p async for p in conn.incremental(None, NOW - timedelta(days=1))]
     companies = [r.source_id for p in pages for r in p.records if r.entity == "company"]
     assert companies == [str(i) for i in range(1, total + 1)]
-    assert [p.next_cursor for p in pages][:4] == [
+    assert [p.next_cursor for p in pages][:5] == [
+        "owners:",
         "companies:",
         "companies:100",
         "companies:200",
@@ -351,3 +401,106 @@ async def test_req039_live_lookup_caps_links_and_ignores_non_numeric_ids(
     assert len(item_gets) <= 10
     assert all(c.url.path.rsplit("/", 1)[1].isdigit() for c in item_gets)
     assert not any("x" in c.url.path.rsplit("/", 1)[1] for c in item_gets)
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_a_refused_pipelines_read_does_not_stop_the_run(
+    router: respx.MockRouter,
+) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/crm/v3/pipelines/deals":
+            return httpx.Response(403, json={"category": "MISSING_SCOPES"})
+        return respond(request)
+
+    conn, _ = build_with(router, refuse)
+    entities = {r.entity for r in await collect(conn)}
+    assert entities == {"owner", "company", "deal", "deal_company"}
+    # A refused list is not an empty list: the reconcile must not take the stages as deleted.
+    listed = await conn.reconcile()
+    assert "pipeline_stage" not in listed
+    assert listed["deal"] == frozenset({"21", "22"})
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_a_failed_pipelines_read_fails_the_run(router: respx.MockRouter) -> None:
+    def fail(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/crm/v3/pipelines/deals":
+            return httpx.Response(500)
+        return respond(request)
+
+    conn, _ = build_with(router, fail)
+    with pytest.raises(httpx.HTTPStatusError):
+        await collect(conn)
+
+
+@pytest.mark.req("REQ-006")
+async def test_req006_an_incremental_run_reads_the_pipelines_in_full(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router)
+    records = await collect(conn, "incremental")
+    assert [r.source_id for r in records if r.entity == "pipeline_stage"] == [
+        "default:proposal",
+        "default:closedwon",
+    ]
+    assert "/crm/v3/pipelines/deals" in {c.url.path for c in recorder.calls}
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_the_access_test_does_not_read_the_pipelines(
+    router: respx.MockRouter,
+) -> None:
+    conn, recorder = build(router)
+    await conn.check_access()
+    assert {c.url.path for c in recorder.calls} == {
+        "/crm/v3/owners",
+        "/crm/v3/objects/companies",
+        "/crm/v3/objects/deals",
+    }
+
+
+_BARE = {
+    "pipeline_id": "p",
+    "pipeline_label": None,
+    "pipeline_position": None,
+    "stage_id": "",
+    "label": None,
+    "position": None,
+}
+
+
+@pytest.mark.req("REQ-077")
+def test_req077_a_pipeline_gives_names_and_order_only_and_skips_bad_rows() -> None:
+    assert list(pipeline_stages({**PIPELINE, "archived": True})) == []
+    assert list(pipeline_stages({"id": 7, "stages": PIPELINE["stages"]})) == []
+    assert list(pipeline_stages({"id": "p", "stages": "none"})) == []
+    odd = {
+        "id": "p",
+        "label": "  ",
+        "displayOrder": True,
+        "stages": [
+            "text",
+            {"id": 5},
+            {"id": "s", "label": 3, "displayOrder": "2", "extra": "x"},
+            {"id": "big", "label": "Big", "displayOrder": 1000},
+            {"id": "neg", "label": "Neg", "displayOrder": -1},
+            {"id": "max", "label": "Max", "displayOrder": 999},
+        ],
+    }
+    assert list(pipeline_stages(odd)) == [
+        (
+            "p:s",
+            {
+                "pipeline_id": "p",
+                "pipeline_label": None,
+                "pipeline_position": None,
+                "stage_id": "s",
+                "label": None,
+                "position": None,
+            },
+        ),
+        # A display order outside 0 to 999 gives no position.
+        ("p:big", {**_BARE, "stage_id": "big", "label": "Big"}),
+        ("p:neg", {**_BARE, "stage_id": "neg", "label": "Neg"}),
+        ("p:max", {**_BARE, "stage_id": "max", "label": "Max", "position": 999}),
+    ]

@@ -3,10 +3,14 @@
 Input passes the connector allowlist again, so an unfiltered payload cannot reach `core`. Upserts
 are keyed on (tenant, source, source_id), so a re-run creates no duplicates. An owner becomes a
 person with a `hubspot` identity; the `people.match` job then joins it to the person of another
-source with the same email. An owner that has a person already changes only the email of its
-identity, so HubSpot never renames a person. The company of a deal is set at run end from the
-stored links (`link_deal_companies`), so a link that HubSpot removed leaves `core` too. Runs in
-the worker session, which carries the tenant context (RLS). Logs carry counts only.
+source with the same email. An owner whose person has an identity of another source changes only
+the email of its own identity, so HubSpot never renames a person of MOCO, Jira or Entra ID. A
+person that only HubSpot knows follows HubSpot: its name and its email stay up to date.
+
+The company of a deal is set at run end from the stored links (`link_deal_companies`), so a link
+that HubSpot removed leaves `core` too. The name and the order of the stage of a deal are set at
+run end too (`label_deal_stages`), from the stored pipeline stages. Runs in the worker session,
+which carries the tenant context (RLS). Logs carry counts only.
 """
 
 import uuid
@@ -53,6 +57,32 @@ _LINK = text(
     " FROM core.deal own LEFT JOIN link ON link.deal = own.source_id"
     " WHERE own.id = d.id AND own.tenant_id = :t AND own.source = :s"
     " AND d.company_id IS DISTINCT FROM link.id"
+)
+
+# The name and the order of the stage of each deal, from the stored pipeline stages. With more
+# than one pipeline the name starts with the pipeline name, so two stages with the same name
+# stay apart. A deal whose stage is not stored, or is stored without a name, has no name: a
+# screen then shows the stage ID. One statement, so it is idempotent.
+_LABEL = text(
+    "WITH stage AS ("
+    " SELECT r.payload ->> 'pipeline_id' AS pipeline, r.payload ->> 'stage_id' AS stage,"
+    " r.payload ->> 'pipeline_label' AS pipeline_label, r.payload ->> 'label' AS label,"
+    " COALESCE(CAST(r.payload ->> 'pipeline_position' AS integer), 0) * 1000"
+    " + COALESCE(CAST(r.payload ->> 'position' AS integer), 0) AS position"
+    " FROM raw.record r"
+    " WHERE r.tenant_id = :t AND r.source = :s AND r.entity = 'pipeline_stage'),"
+    " named AS ("
+    " SELECT pipeline, stage, position,"
+    " CASE WHEN label IS NULL THEN NULL"
+    " WHEN (SELECT count(DISTINCT pipeline) FROM stage) > 1"
+    " THEN concat_ws(': ', pipeline_label, label) ELSE label END AS label"
+    " FROM stage)"
+    " UPDATE core.deal d SET stage_label = named.label, stage_position = named.position"
+    " FROM core.deal own LEFT JOIN named"
+    " ON named.pipeline = own.pipeline AND named.stage = own.stage"
+    " WHERE own.id = d.id AND own.tenant_id = :t AND own.source = :s"
+    " AND (d.stage_label IS DISTINCT FROM named.label"
+    " OR d.stage_position IS DISTINCT FROM named.position)"
 )
 
 
@@ -126,12 +156,42 @@ async def _owner_person(session: AsyncSession, tenant_id: str, source_id: str) -
     return found.scalar_one_or_none()
 
 
+async def _refresh_person(
+    session: AsyncSession,
+    tenant_id: str,
+    person_id: uuid.UUID,
+    name: str | None,
+    email: str | None,
+) -> None:
+    """Keep a person that only HubSpot knows up to date: the email, and the name when HubSpot
+    sends one (it replaces the placeholder of an owner that had no name). A person with an
+    identity of another source keeps both (REQ-018)."""
+    other = await session.execute(
+        select(PersonIdentity.person_id)
+        .where(
+            PersonIdentity.tenant_id == tenant_id,
+            PersonIdentity.person_id == person_id,
+            PersonIdentity.source != SOURCE,
+        )
+        .limit(1)
+    )
+    if other.first() is not None:
+        return
+    values: dict[str, Any] = {"email": email}
+    if name is not None:
+        values["name"] = name
+    await session.execute(
+        update(Person).where(Person.tenant_id == tenant_id, Person.id == person_id).values(**values)
+    )
+
+
 async def _upsert_owner(
     session: AsyncSession, tenant_id: str, source_id: str, owner: Payload
 ) -> bool:
     """False when the owner is new and has no name and no email."""
     name, email = _text(owner, "name"), _text(owner, "email")
-    if await _owner_person(session, tenant_id, source_id) is not None:
+    person_id = await _owner_person(session, tenant_id, source_id)
+    if person_id is not None:
         await session.execute(
             update(PersonIdentity)
             .where(
@@ -141,6 +201,7 @@ async def _upsert_owner(
             )
             .values(email=email)
         )
+        await _refresh_person(session, tenant_id, person_id, name, email)
         return True
     if name is None and email is None:
         return False
@@ -192,7 +253,8 @@ async def _people(session: AsyncSession, tenant_id: str, refs: set[str]) -> dict
 async def map_hubspot(
     session: AsyncSession, tenant_id: str, records: Sequence[RawRecord]
 ) -> CoreCounts:
-    """Write one page into core: owners, companies, then deals. Links wait for the run end."""
+    """Write one page into core: owners, companies, then deals. Links and stage names wait for
+    the run end."""
     # Keyed by source ID: the last record of a repeated key wins, as in write_raw.
     items: dict[str, dict[str, dict[str, Any]]] = {e: {} for e in ALLOWLISTS}
     for record in records:
@@ -251,3 +313,18 @@ async def link_deal_companies(session: AsyncSession, tenant_id: str) -> int:
     """
     result = await session.execute(_LINK, {"t": tenant_id, "s": SOURCE})
     return int(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def label_deal_stages(session: AsyncSession, tenant_id: str) -> int:
+    """Set the stage name and order of every deal of the tenant from the stored pipeline stages.
+
+    Returns the number of deals that changed.
+    """
+    result = await session.execute(_LABEL, {"t": tenant_id, "s": SOURCE})
+    return int(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def map_deferred_hubspot(session: AsyncSession, tenant_id: str) -> int:
+    """The run-end step: the company and the stage name of each deal. Returns the changes."""
+    linked = await link_deal_companies(session, tenant_id)
+    return linked + await label_deal_stages(session, tenant_id)

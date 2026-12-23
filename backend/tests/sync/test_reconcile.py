@@ -247,6 +247,28 @@ async def test_req009_a_deleted_hubspot_owner_and_company_leave_core_and_the_dea
 
 @pytest.mark.integration
 @pytest.mark.req("REQ-009")
+@pytest.mark.req("REQ-006")
+async def test_req009_hubspot_stages_that_were_not_listed_stay_and_do_not_stop_the_reconcile(
+    worker_engine: AsyncEngine,
+    migrated_url: str,  # noqa: F811
+) -> None:
+    deals, stages = _ids("d", 10), ["p:s1", "p:s2", "p:s3"]
+    entities = ("deal", "pipeline_stage")
+    _raw(migrated_url, "hubspot", "deal", *deals)
+    _raw(migrated_url, "hubspot", "pipeline_stage", *stages)
+    # An empty list says that every stage is gone: the guard stops the run and deletes nothing.
+    empty = Listing("hubspot", entities, {"deal": set(deals[1:]), "pipeline_stage": set()})
+    await _stopped(worker_engine, "hubspot", empty)
+    assert _raw_ids(migrated_url, "hubspot", "deal") == deals
+    # HubSpot refused the pipelines read: the connector leaves the key out of its answer.
+    refused = Listing("hubspot", entities, {"deal": set(deals[1:])})
+    await _reconcile(worker_engine, "hubspot", refused, 20)
+    assert _raw_ids(migrated_url, "hubspot", "deal") == deals[1:]
+    assert _raw_ids(migrated_url, "hubspot", "pipeline_stage") == stages
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
 async def test_req009_off_moco_area_keeps_its_stored_records(
     worker_engine: AsyncEngine,
     migrated_url: str,  # noqa: F811

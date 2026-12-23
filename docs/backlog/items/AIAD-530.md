@@ -2,13 +2,14 @@
 key: AIAD-530
 type: task
 title: Read the HubSpot pipelines and store the stage name of each deal
-status: backlog
+status: done
 parent: AIAD-18
 labels:
   - backend
   - data
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/453
 ---
 ## Goal
 A deal in a dashboard shows the name of its stage, not the HubSpot stage ID. The sync reads the deal pipelines of the HubSpot account and stores one record per stage in `raw.record`. At the end of a run, the mapper writes the stage name and the stage position to each deal in `core.deal`. If HubSpot refuses the pipelines read, the sync continues and the deals keep the stage ID. From the Tech Lead request of 2026-12-23: each connected app shows its data after a sync.
@@ -29,3 +30,6 @@ A deal in a dashboard shows the name of its stage, not the HubSpot stage ID. The
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): in_review -> done

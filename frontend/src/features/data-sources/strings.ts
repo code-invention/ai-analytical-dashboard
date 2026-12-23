@@ -31,6 +31,7 @@ const entityNames: Record<string, [string, string]> = {
   company: ['company', 'companies'],
   deal: ['deal', 'deals'],
   deal_company: ['deal-company link', 'deal-company links'],
+  pipeline_stage: ['pipeline stage', 'pipeline stages'],
   contact: ['contact', 'contacts'],
   owner: ['owner', 'owners'],
   client: ['client', 'clients'],
