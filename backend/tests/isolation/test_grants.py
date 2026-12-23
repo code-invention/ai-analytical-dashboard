@@ -6,15 +6,13 @@ import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
-from isolation.support import SCHEMAS, relations, set_context
+from isolation.support import NOT_FOR_THE_CHAT, SCHEMAS, relations, set_context
 
 pytestmark = pytest.mark.integration
 
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 WRITE = ("INSERT", "UPDATE", "DELETE", "TRUNCATE")
 AUDIT_TABLE = "app.audit_event"
-# The absence days of each person: the chat role has no grant on these views (migration 0071).
-NOT_FOR_THE_CHAT = {"curated.v_absence_day", "curated.v_absence_daily"}
 
 
 _COLUMN_LEVEL = ("SELECT", "INSERT", "UPDATE", "REFERENCES")
