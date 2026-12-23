@@ -101,7 +101,8 @@ DEFINITIONS = (
         "apps",
         "One row for each AIAD project with a linked MOCO, Jira or Asana project. Hours: the"
         " MOCO hours of the last 30 days. Issues: the open and the overdue Jira issues. Tasks:"
-        " the open and the overdue Asana tasks. A figure is empty without a link to that app.",
+        " the open and the overdue Asana tasks; a task of two linked projects counts once."
+        " A figure is empty without a link to that app.",
     ),
     Definition(
         "delivery_health",

@@ -220,7 +220,7 @@ A deal shows its name, its stage, its status, its amount, its close date, its ow
 An absence day shows its date, the person and the teams of the person.
 A Notion project shows its name, its status, its client and its start date.
 An Asana task shows its project, its type, its due date, its dates of creation and completion, and if it is overdue or completed. It shows no name. A task of two projects is one record for each project.
-A row of **Projects across apps** shows the linked projects of the apps: the app, the name of the project in that app, and the figures of that app.
+A row of **Projects across apps** shows one record for each linked app: the app, the names of the linked projects in that app, and the figures of that app.
 A value without an ID, for example **No team**, has no records.
 
 If there are too many records, the panel shows only the first records.
@@ -381,7 +381,7 @@ The table lists these metrics:
 | Open tasks | Asana | The number of Asana tasks that are not completed. A task of two projects counts in each project, and once in the total. |
 | Overdue tasks | Asana | The number of open Asana tasks with a due date before today. |
 | Tasks by status | Asana | Three figures for each Asana project: the open tasks, the overdue tasks and the completed tasks. The completed tasks start 24 months before the first import. |
-| Projects across apps | MOCO, Jira, Asana | One row for each AIAD project with a linked MOCO, Jira or Asana project. Hours: the MOCO hours of the last 30 days. Issues: the open and the overdue Jira issues. Tasks: the open and the overdue Asana tasks. A figure is empty without a link to that app. |
+| Projects across apps | MOCO, Jira, Asana | One row for each AIAD project with a linked MOCO, Jira or Asana project. Hours: the MOCO hours of the last 30 days. Issues: the open and the overdue Jira issues. Tasks: the open and the overdue Asana tasks. A figure is empty without a link to that app. If two or more projects of one app link to the AIAD project, the row shows their figures together, and an Asana task that is in two of them counts once. |
 | Delivery health | Jira | Three figures for each Jira project: the overdue share, the sprint completion and the open bugs. |
 
 The page is read-only.

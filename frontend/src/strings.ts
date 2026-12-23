@@ -135,7 +135,7 @@ const COLUMN_LABELS: Record<string, string> = {
   client_name: 'Client',
   start_date: 'Start date',
   source: 'App',
-  source_project_name: 'Project in the app',
+  source_project_names: 'Projects in the app',
 };
 export const columnLabel = (name: string) => COLUMN_LABELS[name] ?? name;
 

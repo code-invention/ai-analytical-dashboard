@@ -139,14 +139,14 @@ _PROJECT_LINK = Detail(
     "curated.v_project_360",
     (
         ("source", "string"),
-        ("source_project_name", "string"),
+        ("source_project_names", "string"),
         ("hours_30d", "number"),
         ("open_issues", "number"),
         ("overdue_issues", "number"),
         ("open_tasks", "number"),
         ("overdue_tasks", "number"),
     ),
-    "source, source_project_name",
+    "source",
     dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
 )
 DETAILS = {

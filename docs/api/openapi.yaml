@@ -218,8 +218,9 @@ paths:
         A deal metric, a task metric and notion_projects show the state of now: a time range
         returns 422. project_overview also shows the state of now. It has one row for each AIAD
         project with a confirmed link to a MOCO, Jira or Asana project (hours_30d, open_issues,
-        overdue_issues, open_tasks, overdue_tasks; null without a link to that app). It needs
-        the dimension project: a query without it returns 422. A task of two projects
+        overdue_issues, open_tasks, overdue_tasks; null without a link to that app). A figure
+        covers all linked projects of the app, and a task of two linked Asana projects counts
+        once. It needs the dimension project: a query without it returns 422. A task of two projects
         counts in each project, and once in a result without a dimension. The global date filter
         counts the selected days only. The ETag covers
         tenant, request, last sync time, aggregate refresh state and the date of today in
@@ -317,8 +318,8 @@ paths:
         the Asana tasks without a name and without a person (project_name, kind, due_date,
         is_overdue, completed, completed_at, created_at), one record for each project of a task;
         open_tasks returns the open tasks only and overdue_tasks the overdue tasks only.
-        project_overview returns the linked source projects of the selected AIAD project
-        (source, source_project_name and the figures of that app); they sum to the row.
+        project_overview returns one record for each linked app of the selected AIAD project
+        (source, source_project_names and the figures of that app); they sum to the row.
         absence_days returns one record for each person and day of absence (day, person_name,
         team_names). notion_projects returns the projects (project_name, status_name,
         client_name, start_date). An issue, a deal, a task and a Notion project carry client_id
