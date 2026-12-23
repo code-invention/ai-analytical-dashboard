@@ -4,7 +4,7 @@
 **Risk:** risk:high — A migration adds two `core` tables with row-level security, and the nightly reconcile deletes from them. The tables hold no personal data: a work item has no name, no text and no person. No auth change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-531 (migration order only: 0068 follows 0067)
 **Branch:** `feat/AIAD-532-asana-work-items` off `development` · **Approx. changed lines:** 350 of code and tests, plus docs
-**Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator).
+**Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator; the scope decision is in OQ-58 D1 of `docs/open-questions.md`).
 
 ## Goal
 Asana tasks are in `core`, in the same model for all tenants, so that views and widgets can count them. Before this task, only the Asana projects reach `core`, and the tasks stop in `raw.record`. A user who syncs Asana then sees the projects in the mapping screens and no figure from the tasks.
@@ -18,7 +18,7 @@ Asana tasks are in `core`, in the same model for all tenants, so that views and 
 ## Constraints
 - An Asana task does not go to `core.issue`: the Jira figures read every row of that table without a source filter (REQ-098). The Jira figures must not change.
 - A work item holds no name, no text and no person (REQ-077). The assignee ID stays in `raw.record`.
-- The state of a task is its completed flag, not its section. A task of two projects counts in each of them (Tech Lead, 2026-12-23: Asana counts as the other sources).
+- The state of a task is its completed flag, not its section. A task of two projects counts in each of them. Both rules are a proposal of the main session until the Tech Lead confirms them (OQ-58 D1, changed 2026-12-23).
 - Synthetic data only in code and tests (ADR-008, REQ-078).
 - No Tech Lead merge path changes.
 
