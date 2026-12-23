@@ -5,6 +5,9 @@ the ones of `POST /api/query`. The filters of the compiled query then apply to o
 record view (`curated.v_drill_*`), so the records sum to the KPI value with the same filters.
 View and column names come from the tables below; user values only travel as bind parameters.
 A time entry shows names (person, team, project) and no ID: people read the records.
+
+Exception: the records of a task metric are one for each task and project. Without a selected
+project, a task of two projects is two records, so a total can have more records than its value.
 """
 
 import uuid
@@ -86,6 +89,23 @@ _DEAL = Detail(
     },
 )
 _OPEN_DEAL = replace(_DEAL, base_where="status = 'open'")
+# An Asana task has no name in AIAD (REQ-098): a record shows its project, its kind and its dates.
+# A task of two projects is one record for each project.
+_WORK_ITEM = Detail(
+    "curated.v_work_item",
+    (
+        ("project_name", "string"),
+        ("kind", "string"),
+        ("due_date", "date"),
+        ("is_overdue", "boolean"),
+        ("completed", "boolean"),
+        ("completed_at", "datetime"),
+        ("created_at", "datetime"),
+        ("client_id", "uuid"),
+    ),
+    "due_date NULLS LAST, work_item_id, project_id",
+    dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
+)
 DETAILS = {
     "hours": _TIME_ENTRY,
     # The ratio counts billable hours, so its records also say which entry is billable.
@@ -94,6 +114,9 @@ DETAILS = {
     "open_deals": _OPEN_DEAL,
     "open_deal_value": _OPEN_DEAL,
     "deals_by_status": _DEAL,
+    "open_tasks": replace(_WORK_ITEM, base_where="NOT completed"),
+    "overdue_tasks": replace(_WORK_ITEM, base_where="is_overdue"),
+    "task_status": _WORK_ITEM,
     "delivery_health": _ISSUE,
 }
 

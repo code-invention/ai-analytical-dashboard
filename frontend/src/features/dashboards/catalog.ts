@@ -2,7 +2,7 @@ import type { SourceFreshness } from '@/api/freshness';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { hiddenByConnector } from './connectorRule';
 
-export type CatalogSource = 'moco' | 'hubspot' | 'jira';
+export type CatalogSource = 'moco' | 'hubspot' | 'jira' | 'asana';
 
 export interface CatalogItem {
   id: string;
@@ -48,9 +48,13 @@ export const CATALOG: CatalogItem[] = [
     source: 'jira',
     spec: spec('table', 'Delivery health per project', 'delivery_health', 'project', 12, 5),
   },
+  { id: 'open-tasks', source: 'asana', spec: spec('kpi', 'Open tasks', 'open_tasks', null, 6, 2) },
+  { id: 'overdue-tasks', source: 'asana', spec: spec('kpi', 'Overdue tasks', 'overdue_tasks', null, 6, 2) },
+  { id: 'open-tasks-project', source: 'asana', spec: spec('bar', 'Open tasks per project', 'open_tasks', 'project', 12, 5) },
+  { id: 'tasks-project', source: 'asana', spec: spec('table', 'Tasks per project', 'task_status', 'project', 12, 5) },
 ];
 
-export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'hubspot', 'jira'];
+export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'hubspot', 'jira', 'asana'];
 
 // A deal metric shows one row per stage or per owner. The owner is a person.
 const DEAL_GROUPS = ['stage', 'person'];
@@ -65,6 +69,9 @@ export const WIDGET_METRICS: { key: string; compare: boolean; groupBy: string[] 
   { key: 'open_deal_value', compare: false, groupBy: DEAL_GROUPS },
   { key: 'deals_by_status', compare: false, groupBy: DEAL_GROUPS },
   { key: 'delivery_health', compare: false, groupBy: ['project'] },
+  { key: 'open_tasks', compare: false, groupBy: ['project'] },
+  { key: 'overdue_tasks', compare: false, groupBy: ['project'] },
+  { key: 'task_status', compare: false, groupBy: ['project'] },
 ];
 
 interface FreshnessResult {
@@ -73,7 +80,7 @@ interface FreshnessResult {
   data: SourceFreshness[] | undefined;
 }
 
-// The catalog follows the rule of the dashboard: no Jira or HubSpot widget without its connector.
+// The catalog follows the rule of the dashboard: no Jira, HubSpot or Asana widget without its connector.
 export function availableCatalog(freshness: FreshnessResult): CatalogItem[] {
   return CATALOG.filter((item) => !hiddenByConnector({ sources: [item.source] }, freshness));
 }

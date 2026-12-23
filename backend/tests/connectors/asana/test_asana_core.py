@@ -19,7 +19,7 @@ from aiad.sync.hooks import HOOKS, LINK_SOURCES
 from aiad.sync.raw_writer import write_raw
 from aiad.tenancy.worker import run_job
 from db.conftest import migrated_url, owner_url  # noqa: F401
-from sync.conftest import TENANT, worker_engine  # noqa: F401
+from sync.conftest import OTHER_TENANT, TENANT, worker_engine  # noqa: F401
 
 DESCRIPTION = ConnectorDescription("asana", mapping.ALLOWLISTS)
 CLIENT = "00000000-0000-0000-0000-0000000000c1"
@@ -254,6 +254,56 @@ async def test_req098_migration_0068_fills_core_from_the_stored_tasks_as_the_map
         await run_job(worker_engine, TENANT, backfill)
         filled = (_rows(migrated_url, WORK_ITEMS, t=TENANT), _rows(migrated_url, LINKS, t=TENANT))
         assert filled == mapped
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-066")
+def test_req098_the_backfill_of_0068_keeps_two_tenants_with_one_project_id_apart(
+    migrated_url: str,
+) -> None:
+    """The migration runs as the owner, without row-level security, for every tenant at once."""
+    owner = create_engine(migrated_url)
+    seed = (
+        "INSERT INTO core.project (tenant_id, source, source_id, name)"
+        " VALUES (:t, 'asana', '1001', 'Synthetic Asana Project')",
+        "INSERT INTO raw.record (tenant_id, source, entity, source_id, payload, payload_hash)"
+        " VALUES (:t, 'asana', 'task', '5001', CAST(:p AS jsonb), 'h')",
+    )
+    wipe = (
+        "DELETE FROM core.work_item_project WHERE tenant_id = :t",
+        "DELETE FROM core.work_item WHERE tenant_id = :t",
+        "DELETE FROM core.project WHERE tenant_id = :t AND source = 'asana'",
+        "DELETE FROM raw.record WHERE tenant_id = :t AND source = 'asana'",
+    )
+    # The same task ID and project ID in both tenants; only the completed flag differs.
+    payloads = {TENANT: '{"project_gids": ["1001"], "completed": true}'}
+    payloads[OTHER_TENANT] = '{"project_gids": ["1001"], "completed": false}'
+    links = (
+        "SELECT w.tenant_id, w.completed, p.tenant_id FROM core.work_item_project l"
+        " JOIN core.work_item w ON w.id = l.work_item_id JOIN core.project p ON p.id = l.project_id"
+        " WHERE w.source_id = '5001' AND w.tenant_id IN (:a, :b) ORDER BY 1"
+    )
+    # The backfill reads the tasks of every tenant in the database. The transaction never
+    # commits, so the test leaves no row behind, also not for a tenant of another test.
+    with owner.connect() as conn:
+        transaction = conn.begin()
+        try:
+            for tenant, payload in payloads.items():
+                for statement in (*wipe, *seed):
+                    conn.execute(text(statement), {"t": tenant, "p": payload})
+            for statement in _backfill_of_0068():
+                conn.execute(text(statement))
+            found = [
+                tuple(row) for row in conn.execute(text(links), {"a": TENANT, "b": OTHER_TENANT})
+            ]
+        finally:
+            transaction.rollback()
+    owner.dispose()
+    # One work item and one link for each tenant, and each link stays inside its tenant.
+    assert found == sorted(
+        [(TENANT, True, TENANT), (OTHER_TENANT, False, OTHER_TENANT)], key=lambda row: row[0]
+    )
 
 
 @pytest.mark.integration

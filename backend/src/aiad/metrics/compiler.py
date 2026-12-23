@@ -77,6 +77,28 @@ def _deal_metric(*columns: tuple[str, str], where: str = "", parts: bool = True)
     )
 
 
+# One row per task and project: a task of two projects counts in each project, and once in a
+# total.
+_TASKS = "count(DISTINCT work_item_id)"
+
+
+def _task_metric(*columns: tuple[str, str], where: str = "") -> Metric:
+    """An Asana task metric on the view of migration 0069: the state of now, for all tasks or
+    for each project.
+
+    The rows of the projects do not add up to the total, because a task of two projects is in
+    both rows. So no task metric has parts of one total, and a donut does not take one.
+    """
+    return Metric(
+        columns,
+        ("asana",),
+        "curated.v_work_item",
+        snapshot=True,
+        snapshot_dimensions=("project",),
+        where=where,
+    )
+
+
 METRICS = {
     # All hours logged, billable or not (Tech Lead, 2026-12-15).
     "hours": Metric((("hours", "COALESCE(sum(booked_hours), 0)"),), ("moco",), parts=True),
@@ -91,6 +113,13 @@ METRICS = {
         ("lost_deals", "count(*) FILTER (WHERE status = 'lost')"),
         ("open_deal_value", f"COALESCE(sum(amount) FILTER (WHERE {_OPEN}), 0)"),
         parts=False,
+    ),
+    "open_tasks": _task_metric(("open_tasks", _TASKS), where="NOT completed"),
+    "overdue_tasks": _task_metric(("overdue_tasks", _TASKS), where="is_overdue"),
+    "task_status": _task_metric(
+        ("open_tasks", f"{_TASKS} FILTER (WHERE NOT completed)"),
+        ("overdue_tasks", f"{_TASKS} FILTER (WHERE is_overdue)"),
+        ("completed_tasks", f"{_TASKS} FILTER (WHERE completed)"),
     ),
     "delivery_health": Metric(
         (

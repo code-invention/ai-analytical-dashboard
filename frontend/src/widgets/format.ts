@@ -12,6 +12,9 @@ const COUNT_COLUMNS = new Set([
   'lost_deals',
   'open_deal_value',
   'open_bugs',
+  'open_tasks',
+  'overdue_tasks',
+  'completed_tasks',
   'amount',
 ]);
 // Dimensions that name a person, a team, a project or a client: the name gets its initials next to it.

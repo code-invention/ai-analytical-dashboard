@@ -203,12 +203,18 @@ paths:
         Management only. One dimension per query. Metrics in scope: hours (all hours logged,
         one column) and billable_ratio;
         deferred metrics (REQ-019) and unknown names or dimensions return 422. For hours and
-        billable_ratio with a dimension, for delivery_health per project, and for a deal metric
+        billable_ratio with a dimension, for delivery_health per project, for a deal metric
         (pipeline, open_deals, open_deal_value, deals_by_status) per stage or per person (the deal
-        owner), the first column
+        owner), and for a task metric (open_tasks, overdue_tasks, task_status) per project, the
+        first column
         of a row is the name of the dimension value and rowKeys holds its ID. The rows of a deal
         metric per stage come in the order of the HubSpot pipeline, unless the request sorts them. The hours of people in no team are one row with the
-        name "No team" and a null key. The global date filter counts the selected days only. The ETag covers
+        name "No team" and a null key. In the same way, the deals without a stage or without an
+        owner are one row with the name "No stage" or "No person", and the tasks without a
+        project are one row with the name "No project", each with a null key. A deal metric and
+        a task metric show the state of now: a time range returns 422. A task of two projects
+        counts in each project, and once in a result without a dimension. The global date filter
+        counts the selected days only. The ETag covers
         tenant, request, last sync time and aggregate refresh state; a repeat
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
@@ -299,7 +305,11 @@ paths:
         a deal metric (pipeline, open_deals, open_deal_value, deals_by_status) returns the deals
         with names (deal_name, stage_name, status, amount, close_date, owner_name, company_name);
         open_deals and open_deal_value return the open deals only, and selected is the stage or
-        the owner of the query. An issue and a deal carry client_id for the Client 360 link. At most rowLimit records come
+        the owner of the query. A task metric (open_tasks, overdue_tasks, task_status) returns
+        the Asana tasks without a name and without a person (project_name, kind, due_date,
+        is_overdue, completed, completed_at, created_at), one record for each project of a task;
+        open_tasks returns the open tasks only and overdue_tasks the overdue tasks only. An
+        issue, a deal and a task carry client_id for the Client 360 link. At most rowLimit records come
         back; truncated is true when there are more. A spec outside the allowlist returns 422.
       parameters: [{ $ref: "#/components/parameters/Csrf" }]
       requestBody:
@@ -2592,10 +2602,11 @@ components:
           items: { type: [string, "null"] }
           description: >
             One entry per row, for hours and billable_ratio with a dimension, for
-            delivery_health per project and for a deal metric per stage or per person: the ID of
-            the dimension value, to send as selected
+            delivery_health per project, for a deal metric per stage or per person and for a
+            task metric per project: the ID of the dimension value, to send as selected
             to the drill-down. Null for a row without an
-            ID ("No team"). The whole field is null for other results.
+            ID ("No team", "No stage", "No person" or "No project"). The whole field is null for
+            other results.
         totalRows: { type: integer, description: 'Rows that match the filter, all pages' }
         truncated: { type: boolean, description: 'True when rows holds only the first 1,000' }
         compareRows:

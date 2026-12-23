@@ -80,8 +80,13 @@ MODELS: tuple[tuple[str, type[Base]], ...] = (
     ("issue_status_change", core.IssueStatusChange),
     ("document", core.Document),
     ("document_chunk", core.DocumentChunk),
+    ("work_item", core.WorkItem),
+    ("work_item_project", core.WorkItemProject),
     ("record", Record),
 )
+# Fixed namespace: a work item gets its ID from the tenant and the task, not from the random
+# stream, so the rows that follow keep the values of earlier seeds.
+_WORK_ITEM_NAMESPACE = uuid.UUID("8d0b3c52-1f7e-4f0a-9c35-6a2b7e4d9f10")
 _WORDS = ("alpha", "beta", "gamma", "delta", "kickoff", "review", "plan", "budget", "risk", "demo")
 
 
@@ -358,8 +363,9 @@ def generate(
 
 
 def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, days: int) -> None:
-    """Asana projects (in core and raw) and tasks (raw only; REQ-098). It runs last, so the rows
-    of the other sources keep their values."""
+    """Asana projects and tasks, in raw and in core (a task is a work item with one link for each
+    project, as `map_asana` writes it; REQ-098). It runs last, so the rows of the other sources
+    keep their values."""
     rng = b.rng
     projects = []
     for i in range(size.asana_projects):
@@ -396,10 +402,24 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
         chosen = rng.sample(projects, 2 if rng.random() < 0.1 else 1)
         created = _day(rng, start, days)
         done = rng.random() < 0.6
+        gid = f"80{i:06d}"
+        item = b.add(
+            "work_item",
+            id=uuid.uuid5(_WORK_ITEM_NAMESPACE, f"{b.tenant}:{gid}"),
+            source="asana",
+            source_id=gid,
+            kind="default_task",
+            completed=done,
+            completed_at=_at(created + timedelta(days=3)) if done else None,
+            created_at=_at(created),
+            due_date=created + timedelta(days=14),
+        )
+        for project in chosen:
+            b.add("work_item_project", work_item_id=item["id"], project_id=project["id"])
         b.raw(
             "asana",
             "task",
-            f"80{i:06d}",
+            gid,
             {
                 "project_gids": [p["source_id"] for p in chosen],
                 "assignee_gid": f"90{rng.randrange(8):04d}",
@@ -435,6 +455,8 @@ async def seed_synthetic(
         for name, model in MODELS:
             table: Table = model.__table__  # type: ignore[assignment]
             data = rows[name]
+            if name == "work_item_project":
+                data = await _links_to_stored_work_items(session, rows)
             inserted[name] = 0
             for i in range(0, len(data), BATCH):
                 statement = pg_insert(table).on_conflict_do_nothing().returning(table.c.tenant_id)
@@ -444,6 +466,22 @@ async def seed_synthetic(
         return inserted
 
     return await run_job(engine, tenant, job)
+
+
+async def _links_to_stored_work_items(session: AsyncSession, rows: Rows) -> list[dict[str, Any]]:
+    """The project links, each with the stored ID of its work item (RLS scopes the tenant).
+
+    The insert never changes a stored row. A tenant that was seeded before the generator wrote
+    work items has them from the backfill of migration 0068, with other IDs. A link with the
+    generated ID then breaks its foreign key, and the whole seed rolls back.
+    """
+    found = await session.execute(text("SELECT source, source_id, id FROM core.work_item"))
+    stored = {(source, source_id): item_id for source, source_id, item_id in found}
+    keys = {item["id"]: (item["source"], item["source_id"]) for item in rows["work_item"]}
+    return [
+        {**link, "work_item_id": stored[keys[link["work_item_id"]]]}
+        for link in rows["work_item_project"]
+    ]
 
 
 async def refresh_planted_chunk(session: AsyncSession, tenant: str, rows: Rows) -> int:

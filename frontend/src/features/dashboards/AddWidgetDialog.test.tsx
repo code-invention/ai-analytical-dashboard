@@ -15,7 +15,7 @@ let failSave: boolean;
 beforeEach(() => {
   setCsrfToken('test-token');
   posted = [];
-  connectors = ['moco', 'jira', 'hubspot'];
+  connectors = ['moco', 'jira', 'hubspot', 'asana'];
   widgets = [];
   failSave = false;
   vi.stubGlobal(
@@ -75,6 +75,13 @@ it('[REQ-033] one click adds a ready widget with its name, form and size, and th
     'Open deal value per stageBar chartAdd',
     'Deals per ownerTableAdd',
   ]);
+  const asana = screen.getByRole('region', { name: 'Asana' });
+  expect(within(asana).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Open tasksKPIAdd',
+    'Overdue tasksKPIAdd',
+    'Open tasks per projectBar chartAdd',
+    'Tasks per projectTableAdd',
+  ]);
   expect((await axe(view.container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
 
   const add = screen.getByRole('button', { name: 'Add Hours per team' });
@@ -120,13 +127,25 @@ it('[REQ-033] a widget that the dashboard already has shows as added', async () 
   expect(screen.getByRole('button', { name: 'Add Hours per team' })).toBeInTheDocument();
 });
 
-it('[REQ-033] the ready widgets of Jira and HubSpot show only with their connector', async () => {
+it('[REQ-033] the ready widgets of Jira, HubSpot and Asana show only with their connector', async () => {
   connectors = ['moco'];
   open();
   expect(await screen.findByRole('region', { name: 'MOCO' })).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Add Hours' })).toBeInTheDocument());
   expect(screen.queryByRole('region', { name: 'Jira' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'HubSpot' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Asana' })).toBeNull();
+});
+
+it('[REQ-033] a ready Asana widget saves the task metric and its grouping', async () => {
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Tasks per project' }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0]).toMatchObject({
+    type: 'table',
+    query: { metric: 'task_status', dimensions: ['project'] },
+    layout: { w: 12, h: 5 },
+  });
 });
 
 it('[REQ-033] a failed save of a ready widget shows an error and the widget stays addable', async () => {
