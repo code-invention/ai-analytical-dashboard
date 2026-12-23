@@ -13,6 +13,7 @@ Asana tasks are in `core`, in the same model for all tenants, so that views and 
 - Migration 0068 adds `core.work_item` (the subtype, the completed flag and time, the created time and the due date of a task) and `core.work_item_project` (one row for each project of a work item). Both have the policies of the other `core` tables: the worker of the tenant reads and writes, and Management reads through the curated views.
 - `map_asana` (`connectors/asana/core_mapping.py`) writes the projects and the tasks of a page in the transaction of the raw write. It writes the links of each task of the page again, so a task that left a project loses that link.
 - A run reads one project after the other: the project record, then its tasks. A task of two projects comes once under each project. So the link to a project that the run did not read yet is written when the run reaches that project.
+- Migration 0068 also fills both tables from the Asana tasks that are already in `raw.record`, with the rules of the mapper. The incremental sync reads a task again only when the task changes, so without this step a task of an earlier sync has no work item (review of PR #455).
 - The reconcile knows `("asana", "task")` as `core.work_item`. `delete_core_rows` deletes the links of a work item or of a project that goes, as it does for each table that refers to a deleted row.
 
 ## Constraints
@@ -31,6 +32,7 @@ Asana tasks are in `core`, in the same model for all tenants, so that views and 
 - [x] Given the same page twice, then the row counts do not change (REQ-016).
 - [x] Given a task that left a project, when a page holds the task again, then the link to that project is gone (REQ-098).
 - [x] Given a task of two projects, when the run reaches the second project, then the task has both links (REQ-098).
+- [x] Given tasks that are in `raw.record` before migration 0068, when the migration runs, then each task has the work item and the links that the mapper gives. A second run adds nothing (REQ-098, REQ-016).
 - [x] Given a task that Asana deleted, or a task of a project that is no longer selected, then the nightly reconcile removes it from `core`, and a task that stays loses the link to a project that left (REQ-009).
 - [x] Given the delete guard stops the reconcile, then no work item goes (REQ-009).
 - [x] Given a user of another tenant, or a role that is not Management, then no row is visible. The worker of one tenant cannot write a row of another tenant (REQ-016, REQ-066).
