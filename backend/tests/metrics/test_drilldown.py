@@ -428,3 +428,34 @@ async def test_req028_rows_are_capped_and_flagged(
     assert len(data["rows"]) == 4
     assert data["truncated"] is True
     assert data["rowLimit"] == 4
+
+
+@pytest.mark.req("REQ-024")
+@pytest.mark.req("REQ-025")
+async def test_req024_stages_with_one_position_sort_by_name_and_the_export_keeps_the_order(
+    client: httpx.AsyncClient, drill_db: str
+) -> None:
+    owner = create_engine(drill_db)
+    with owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO core.deal (tenant_id, source, source_id, name, pipeline, stage,"
+                " stage_label, stage_position, status) VALUES"
+                " (:t, 'hubspot', 'd5', 'Deal 5', 'sales', 's-b', 'Beta', 1, 'open'),"
+                " (:t, 'hubspot', 'd6', 'Deal 6', 'sales', 's-a', 'Alpha', 1, 'open'),"
+                " (:t, 'hubspot', 'd7', 'Deal 7', 'sales', 's-n', 'No order', NULL, 'open')"
+            ),
+            {"t": T},
+        )
+    owner.dispose()
+    query = {"metric": "open_deals", "dimensions": ["stage"]}
+
+    rows = await _kpi(client, query, {})
+    export = await client.post("/api/query/export", json={"query": query})
+
+    # The position first, then the name. A stage without a position comes last.
+    expected = [["Zero stage", 1], ["Alpha", 1], ["Beta", 1], ["Qualified", 2], ["No order", 1]]
+    assert rows == expected
+    # The file holds the columns of the table only: no key and no position.
+    lines = [line for line in export.text.split("\r\n") if line]
+    assert lines == ["stage,open_deals", *(f"{name},{count}" for name, count in expected)]
