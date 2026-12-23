@@ -167,8 +167,8 @@ Each function has a fixed `search_path`. The functions marked SECURITY DEFINER t
 | `app.purge_oauth_state()` | Delete old OAuth `state` rows. SECURITY DEFINER. | 0052 |
 | `app.purge_audit(integer)` | Delete audit rows older than the retention limit. SECURITY DEFINER. | 0054 |
 | `app.purge_chat_sessions(integer)` | Delete chat sessions older than the retention limit. SECURITY DEFINER. | 0054 |
-| `app.ensure_prebuilt_dashboard(text, jsonb)` | Create one standard dashboard when it is missing. SECURITY DEFINER. | 0041 |
-| `app.prebuilt_dashboard_count()` | Count the standard dashboards of the tenant (Admin). SECURITY DEFINER. | 0041 |
+| `app.ensure_prebuilt_dashboard(text, jsonb)` | Create one standard dashboard or the dashboard of one app when it is missing. The title must be in its list. SECURITY DEFINER. | 0041, 0071 |
+| `app.prebuilt_dashboard_count()` | Count the Management Overview of the tenant (Admin): 0 or 1. An app dashboard does not count. SECURITY DEFINER. | 0041, 0071 |
 | `app.share_prebuilt_dashboards()` | Share the standard dashboards with Management users. SECURITY DEFINER. | 0047 |
 | `core.admin_unmatched_people()` | List people without a complete link (Admin). SECURITY DEFINER. | 0019 |
 | `core.admin_set_identities(uuid, text[], text[])` | Set the source IDs of a person (Admin). SECURITY DEFINER. | 0019 |
