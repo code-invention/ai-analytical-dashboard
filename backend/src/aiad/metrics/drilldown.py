@@ -8,6 +8,9 @@ A time entry shows names (person, team, project) and no ID: people read the reco
 
 Exception: the records of a task metric are one for each task and project. Without a selected
 project, a task of two projects is two records, so a total can have more records than its value.
+
+The records of `project_overview` are the linked source projects of the selected AIAD project,
+each with the figures of its app. They sum to the figures of the row.
 """
 
 import uuid
@@ -132,6 +135,20 @@ _NOTION_PROJECT = Detail(
         "status": "status_id = ANY(CAST(:ids AS uuid[]))",
     },
 )
+_PROJECT_LINK = Detail(
+    "curated.v_project_360",
+    (
+        ("source", "string"),
+        ("source_project_name", "string"),
+        ("hours_30d", "number"),
+        ("open_issues", "number"),
+        ("overdue_issues", "number"),
+        ("open_tasks", "number"),
+        ("overdue_tasks", "number"),
+    ),
+    "source, source_project_name",
+    dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
+)
 DETAILS = {
     "hours": _TIME_ENTRY,
     "absence_days": _ABSENCE,
@@ -145,6 +162,7 @@ DETAILS = {
     "open_tasks": replace(_WORK_ITEM, base_where="NOT completed"),
     "overdue_tasks": replace(_WORK_ITEM, base_where="is_overdue"),
     "task_status": _WORK_ITEM,
+    "project_overview": _PROJECT_LINK,
     "delivery_health": _ISSUE,
 }
 

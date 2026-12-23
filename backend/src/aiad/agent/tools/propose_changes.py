@@ -188,7 +188,8 @@ def make_propose_changes(
         pipeline, open_deals, open_deal_value and deals_by_status (dimension stage or person,
         or none), open_tasks, overdue_tasks and task_status (dimension project or none),
         notion_projects (dimension client or status, or none), delivery_health (dimension
-        project or none). A kpi
+        project or none), project_overview (always with the dimension project: one row for
+        each AIAD project with the figures of its linked MOCO, Jira and Asana projects). A kpi
         takes no dimension. A widget without time_range follows the date filter of the
         dashboard. For an uploaded dataset use "query": {"dataset": "<dataset ID>"} alone. The
         grid has 12 columns; added widgets fill rows in the order of the steps. Keep the layout
