@@ -12,10 +12,11 @@ interface FreshnessResult {
 }
 
 // While the call loads or has failed, a gated widget stays hidden.
+// A widget that joins apps (AIAD-537) has two or more gated sources: it shows when one of them is listed.
 export function hiddenByConnector(widget: Pick<DashboardWidget, 'sources'>, freshness: FreshnessResult): boolean {
   const gated = (widget.sources ?? []).filter((s) => GATED_SOURCES.includes(s));
   if (gated.length === 0) return false;
   if (freshness.isPending || freshness.isError || !Array.isArray(freshness.data)) return true;
   const listed = freshness.data;
-  return gated.some((source) => !listed.some((f) => f.source === source));
+  return gated.every((source) => !listed.some((f) => f.source === source));
 }
