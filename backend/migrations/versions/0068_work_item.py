@@ -6,6 +6,10 @@ kind, its completion and its dates. One work item can be in several projects, so
 are a link table. The reconcile deletes a link with its work item or its project, as it does for
 every table that refers to a deleted row (`delete_core_rows`).
 
+The upgrade also fills both tables from the Asana tasks that are already in raw.record. The
+incremental sync reads a task again only when the task changes, so without this step a task
+that a tenant synced before 0068 would have no work item.
+
 Revision ID: 0068
 Revises: 0067
 """
@@ -59,11 +63,60 @@ def _policies(table: str) -> list[str]:
     ]
 
 
+# The rules of `map_asana` (connectors/asana/core_mapping.py) on the stored task records: a
+# subtype that is no text gives NULL, `completed` is true only for the JSON value true, and a
+# time needs the ISO form with a zone. Each cast runs only on a value that the type accepts,
+# so a bad value gives NULL and cannot stop the migration.
+_ISO_TIME = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$"
+_ISO_DAY = r"^\d{4}-\d{2}-\d{2}$"
+
+
+def _parsed(field: str, pattern: str, kind: str) -> str:
+    value = f"(r.payload ->> '{field}')"
+    valid = f"{value} ~ '{pattern}' AND pg_input_is_valid({value}, '{kind}')"
+    return f"CASE WHEN {valid} THEN CAST({value} AS {kind}) END"
+
+
+BACKFILL = (
+    f"""
+INSERT INTO core.work_item
+  (tenant_id, source, source_id, kind, completed, completed_at, created_at, due_date)
+SELECT r.tenant_id, r.source, r.source_id,
+       CASE WHEN jsonb_typeof(r.payload -> 'resource_subtype') = 'string'
+            THEN r.payload ->> 'resource_subtype' END,
+       COALESCE(r.payload -> 'completed' = CAST('true' AS jsonb), false),
+       {_parsed("completed_at", _ISO_TIME, "timestamptz")},
+       {_parsed("created_at", _ISO_TIME, "timestamptz")},
+       {_parsed("due_on", _ISO_DAY, "date")}
+FROM raw.record r
+WHERE r.source = 'asana' AND r.entity = 'task'
+ON CONFLICT (tenant_id, source, source_id) DO NOTHING
+""",  # noqa: S608
+    # One link for each project ID of the record that is a text and that is in core.
+    """
+INSERT INTO core.work_item_project (tenant_id, work_item_id, project_id)
+SELECT w.tenant_id, w.id, p.id
+FROM raw.record r
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE WHEN jsonb_typeof(r.payload -> 'project_gids') = 'array'
+       THEN r.payload -> 'project_gids' ELSE CAST('[]' AS jsonb) END) AS g(gid)
+JOIN core.work_item w
+  ON w.tenant_id = r.tenant_id AND w.source = r.source AND w.source_id = r.source_id
+JOIN core.project p
+  ON p.tenant_id = r.tenant_id AND p.source = r.source AND p.source_id = g.gid #>> '{}'
+WHERE r.source = 'asana' AND r.entity = 'task' AND jsonb_typeof(g.gid) = 'string'
+ON CONFLICT DO NOTHING
+""",
+)
+
+
 def upgrade() -> None:
     op.execute(_TABLES_SQL)
     for table in TABLES:
         for statement in _policies(table):
             op.execute(statement)
+    for statement in BACKFILL:
+        op.execute(statement)
 
 
 def downgrade() -> None:

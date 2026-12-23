@@ -8,7 +8,7 @@ This page lists every schema, table, view and function of AIAD. It describes the
 - **Test list:** the column list for the compliance test is in `backend/tests/compliance/pii_columns.yaml`.
 - **Row-level security:** the rules are in `docs/architecture.md`, section 3.2. This page does not repeat them.
 - Migration 0057 (AIAD-227) adds one table and one view. They are marked in the tables below. Migration 0061 removes the table and the function of migration 0056 (AIAD-211); see section 10.
-- Migrations 0062 and 0063 (sign-in connections, 2026-12-17) change one function and add one column. They add no table. Asana needed no migration for its projects: no table that the Asana connector writes has a list of allowed source names. Migration 0068 (AIAD-532) adds `core.work_item` and `core.work_item_project` for the Asana tasks.
+- Migrations 0062 and 0063 (sign-in connections, 2026-12-17) change one function and add one column. They add no table. Asana needed no migration for its projects: no table that the Asana connector writes has a list of allowed source names. Migration 0068 (AIAD-532) adds `core.work_item` and `core.work_item_project` for the Asana tasks, and fills them from the Asana tasks that are already in `raw.record`.
 
 ## 1. Schemas
 
