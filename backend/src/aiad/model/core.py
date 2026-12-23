@@ -321,6 +321,9 @@ class Deal(Base, _SourceRow):
     name: Mapped[str] = mapped_column(Text)
     pipeline: Mapped[str | None] = mapped_column(Text)
     stage: Mapped[str | None] = mapped_column(Text)
+    # The name and the order of the stage in its pipeline, set at run end (migration 0066).
+    stage_label: Mapped[str | None] = mapped_column(Text)
+    stage_position: Mapped[int | None]
     status: Mapped[str | None] = mapped_column(Text)
     amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     currency: Mapped[str] = mapped_column(Text, server_default=text("'EUR'"))

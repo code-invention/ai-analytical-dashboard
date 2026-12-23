@@ -17,7 +17,9 @@ from aiad.connectors.hubspot.core_mapping import (
     _amount,
     _day,
     deal_status,
+    label_deal_stages,
     link_deal_companies,
+    map_deferred_hubspot,
     map_hubspot,
 )
 from aiad.sync.contract import ConnectorDescription, RawRecord
@@ -65,6 +67,25 @@ def _link(deal_id: str, company_id: str) -> RawRecord:
     return RawRecord("deal_company", source_id, fields)
 
 
+def _stage(
+    pipeline: str,
+    stage: str,
+    label: str | None,
+    position: int | None,
+    pipeline_label: str | None = "Sales",
+    pipeline_position: int | None = 0,
+) -> RawRecord:
+    fields = {
+        "pipeline_id": pipeline,
+        "pipeline_label": pipeline_label,
+        "pipeline_position": pipeline_position,
+        "stage_id": stage,
+        "label": label,
+        "position": position,
+    }
+    return RawRecord("pipeline_stage", f"{pipeline}:{stage}", fields)
+
+
 @pytest.fixture(autouse=True)
 def _clean(migrated_url: str) -> Iterator[None]:
     def wipe() -> None:
@@ -104,6 +125,16 @@ async def _page(engine: AsyncEngine, records: Sequence[RawRecord]) -> Any:
 
 async def _end(engine: AsyncEngine) -> int:
     return await run_job(engine, TENANT, lambda s: link_deal_companies(s, TENANT))
+
+
+async def _label(engine: AsyncEngine) -> int:
+    return await run_job(engine, TENANT, lambda s: label_deal_stages(s, TENANT))
+
+
+STAGE_OF = (
+    "SELECT source_id, stage_label, stage_position FROM core.deal"
+    " WHERE tenant_id = :t ORDER BY source_id"
+)
 
 
 def _rows(url: str, sql: str, **params: Any) -> list[Any]:
@@ -187,7 +218,7 @@ def test_req006_a_close_date_is_the_utc_day_and_a_bad_value_is_unknown(
 @pytest.mark.req("REQ-006")
 def test_req006_hubspot_has_page_and_run_end_hooks_and_feeds_the_people_matching() -> None:
     assert HOOKS["hubspot"].after_page is map_hubspot
-    assert HOOKS["hubspot"].after_run is link_deal_companies
+    assert HOOKS["hubspot"].after_run is map_deferred_hubspot
     assert "hubspot" in MATCH_SOURCES
 
 
@@ -411,3 +442,76 @@ async def test_req019_the_pipeline_view_counts_the_mapped_deals_for_management(
         ("open", 1, Decimal("12000.50")),
         ("won", 1, Decimal("100.00")),
     ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-006")
+@pytest.mark.req("REQ-016")
+async def test_req006_a_deal_gets_the_name_and_the_order_of_its_stage_at_run_end(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _page(worker_engine, [_stage("default", "proposal", "Proposal sent", 2)])
+    await _page(worker_engine, [_deal("21"), _deal("22", stage="unknown"), _deal("23", stage=None)])
+    assert _rows(migrated_url, STAGE_OF) == [
+        ("21", None, None),
+        ("22", None, None),
+        ("23", None, None),
+    ]
+    assert await run_job(worker_engine, TENANT, lambda s: map_deferred_hubspot(s, TENANT)) == 1
+    assert _rows(migrated_url, STAGE_OF) == [
+        ("21", "Proposal sent", 2),
+        ("22", None, None),
+        ("23", None, None),
+    ]
+    assert await _label(worker_engine) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-006")
+async def test_req006_with_two_pipelines_the_stage_name_starts_with_the_pipeline_name(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    stages = [
+        _stage("default", "proposal", "Proposal", 1),
+        _stage("77", "9001", "Proposal", 0, pipeline_label="Partners", pipeline_position=1),
+        _stage("77", "9002", "Signed", None, pipeline_label=None, pipeline_position=None),
+    ]
+    deals = [
+        _deal("21"),
+        _deal("22", pipeline="77", stage="9001"),
+        _deal("23", pipeline="77", stage="9002"),
+        # The same stage ID in another pipeline is another stage.
+        _deal("24", pipeline="77", stage="proposal"),
+    ]
+    await _page(worker_engine, [*stages, *deals])
+    assert await _label(worker_engine) == 3
+    assert _rows(migrated_url, STAGE_OF) == [
+        ("21", "Sales: Proposal", 1),
+        ("22", "Partners: Proposal", 1000),
+        ("23", "Signed", 0),
+        ("24", None, None),
+    ]
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-009")
+async def test_req009_a_stage_that_left_raw_clears_the_name_and_a_new_name_replaces_it(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _page(worker_engine, [_stage("default", "proposal", "Proposal", 1), _deal("21")])
+    await _label(worker_engine)
+    await _page(worker_engine, [_stage("default", "proposal", "Offer", 4)])
+    assert await _label(worker_engine) == 1
+    assert _rows(migrated_url, STAGE_OF) == [("21", "Offer", 4)]
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "DELETE FROM raw.record WHERE tenant_id = :t AND source = 'hubspot'"
+                " AND entity = 'pipeline_stage'"
+            ),
+            {"t": TENANT},
+        )
+    engine.dispose()
+    assert await _label(worker_engine) == 1
+    assert _rows(migrated_url, STAGE_OF) == [("21", None, None)]

@@ -1,12 +1,15 @@
 """HubSpot connector (REQ-006, REQ-077): read-only, private app token.
 
-Entities: owner, company, deal and deal_company (one record per deal-to-company link).
+Entities: owner, company, deal, deal_company (one record per deal-to-company link) and
+pipeline_stage (one record per stage of a deal pipeline: names and display order only).
 Contacts, notes, emails and activity history are never requested, so none can be stored; the
-live lookup of that detail is a separate task. A run reads owners, then companies, then deals.
-The cursor is `<stage>:<after>` (`owners:`, `companies:`, `deals:`); a resumed run continues at
-that stage. An incremental run reads companies and deals through the read-only CRM search
-endpoints, filtered on last modified since `since` (default: the last `INCREMENTAL_WINDOW`),
-and the owner list in full because it is small and has no filter. The idempotent upsert
+live lookup of that detail is a separate task. A run reads the deal pipelines, then owners, then
+companies, then deals. The cursor is `<stage>:<after>` (`pipelines:`, `owners:`, `companies:`,
+`deals:`); a resumed run continues at that stage. An incremental run reads companies and deals
+through the read-only CRM search endpoints, filtered on last modified since `since` (default:
+the last `INCREMENTAL_WINDOW`), and the pipelines and the owner list in full because they are
+small and have no filter. The stage names are an extra: when HubSpot refuses the pipelines read
+(403), the run goes on and the deals keep the stage ID. The idempotent upsert
 absorbs the overlap. CRM search returns at most 10,000 results per query, so the incremental
 search pages by ID (`hs_object_id` GT the last ID, never `after`) and its cursor is
 `<stage>:<last_id>`.
@@ -16,12 +19,17 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import structlog
+
 from aiad.connectors.hubspot import mapping
 from aiad.sync.access_check import AccessCheck, Probe, run_probes
 from aiad.sync.contract import ConnectorDescription, RawRecord, SyncPage, require_utc
 from aiad.sync.http import SourceClient
 
+logger = structlog.get_logger()
+
 SOURCE = "hubspot"
+PIPELINES = "/crm/v3/pipelines/deals"
 OWNERS = "/crm/v3/owners"
 COMPANIES = "/crm/v3/objects/companies"
 DEALS = "/crm/v3/objects/deals"
@@ -40,8 +48,12 @@ _LIVE_KINDS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
         ("calls", ("hs_timestamp", "hs_call_title", "hs_call_body")),
     ),
 }
-_STAGES = ("owners", "companies", "deals")
-_PATHS = {"owners": OWNERS, "companies": COMPANIES, "deals": DEALS}
+_STAGES = ("pipelines", "owners", "companies", "deals")
+_PATHS = {"pipelines": PIPELINES, "owners": OWNERS, "companies": COMPANIES, "deals": DEALS}
+# Read in full on every run: small lists without a "modified since" filter.
+_FULL = frozenset({"pipelines", "owners"})
+# The access test reads what the sync cannot do without; the stage names are an extra.
+_PROBED = ("owners", "companies", "deals")
 
 
 class HubSpotConnector:
@@ -66,7 +78,7 @@ class HubSpotConnector:
         def probe(path: str) -> Probe:
             return lambda: self._client.get(path, params={"limit": 1})
 
-        return await run_probes([(stage, probe(_PATHS[stage])) for stage in _STAGES])
+        return await run_probes([(stage, probe(_PATHS[stage])) for stage in _PROBED])
 
     def backfill(self, cursor: str | None) -> AsyncIterator[SyncPage]:
         return self._run(cursor, since=None)
@@ -139,7 +151,7 @@ class HubSpotConnector:
             after = ""
             while True:
                 rows, token = await self._fetch(name, token, since)
-                listed = name == "owners" or since is None
+                listed = name in _FULL or since is None
                 records = [r for row in rows for r in await self._records(name, row, listed)]
                 yield SyncPage(records, self._next(name, token))
                 if token is None:
@@ -155,6 +167,13 @@ class HubSpotConnector:
     async def _fetch(
         self, stage: str, token: str | None, since: datetime | None
     ) -> tuple[list[Mapping[str, Any]], str | None]:
+        if stage == "pipelines":
+            response = await self._client.get(PIPELINES)
+            if response.status_code == 403:
+                logger.warning("hubspot_pipelines_refused")
+                return [], None
+            response.raise_for_status()
+            return list(response.json().get("results", [])), None
         if stage == "owners" or since is None:
             params: dict[str, Any] = {"limit": PAGE_SIZE}
             if stage != "owners":
@@ -201,6 +220,11 @@ class HubSpotConnector:
     async def _records(
         self, stage: str, row: Mapping[str, Any], listed: bool = True
     ) -> list[RawRecord]:
+        if stage == "pipelines":
+            return [
+                RawRecord("pipeline_stage", stage_id, fields)
+                for stage_id, fields in mapping.pipeline_stages(row)
+            ]
         source_id = str(row.get("id", ""))
         # A non-numeric id would go into the associations URL path, so skip it.
         if not (source_id.isascii() and source_id.isdigit()) or row.get("archived"):

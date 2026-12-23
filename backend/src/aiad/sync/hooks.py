@@ -13,7 +13,7 @@ from sqlalchemy import TextClause
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from aiad.connectors.asana.core_mapping import map_asana
-from aiad.connectors.hubspot.core_mapping import link_deal_companies, map_hubspot
+from aiad.connectors.hubspot.core_mapping import map_deferred_hubspot, map_hubspot
 from aiad.connectors.jira.core_mapping import map_deferred_jira_links, map_jira
 from aiad.connectors.moco.mapping import map_deferred_time_entries, map_moco
 from aiad.connectors.teamos.core_mapping import map_deferred_links, map_teamos
@@ -42,7 +42,7 @@ HOOKS: Mapping[str, SourceHooks] = {
     "notion": SourceHooks(after_page=map_teamos, after_run=map_deferred_links),
     "jira": SourceHooks(after_page=map_jira, after_run=map_deferred_jira_links),
     "asana": SourceHooks(after_page=map_asana),
-    "hubspot": SourceHooks(after_page=map_hubspot, after_run=link_deal_companies),
+    "hubspot": SourceHooks(after_page=map_hubspot, after_run=map_deferred_hubspot),
 }
 
 
