@@ -33,6 +33,16 @@ export const CATALOG: CatalogItem[] = [
   { id: 'hours-person', source: 'moco', spec: spec('bar', 'Hours per person', 'hours', 'person', 12, 5) },
   { id: 'hours-project', source: 'moco', spec: spec('bar', 'Hours per project', 'hours', 'project', 12, 5) },
   { id: 'deals', source: 'hubspot', spec: spec('kpi', 'Deals, all stages', 'pipeline', null, 6, 2) },
+  { id: 'open-deals', source: 'hubspot', spec: spec('kpi', 'Open deals', 'open_deals', null, 6, 2) },
+  { id: 'open-deal-value', source: 'hubspot', spec: spec('kpi', 'Open deal value', 'open_deal_value', null, 6, 2) },
+  // The stages show in the order of the pipeline, not by value.
+  { id: 'open-deals-stage', source: 'hubspot', spec: spec('bar', 'Open deals per stage', 'open_deals', 'stage', 12, 5) },
+  {
+    id: 'open-deal-value-stage',
+    source: 'hubspot',
+    spec: spec('bar', 'Open deal value per stage', 'open_deal_value', 'stage', 12, 5),
+  },
+  { id: 'deals-owner', source: 'hubspot', spec: spec('table', 'Deals per owner', 'deals_by_status', 'person', 12, 5) },
   {
     id: 'delivery-health',
     source: 'jira',
@@ -42,12 +52,18 @@ export const CATALOG: CatalogItem[] = [
 
 export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'hubspot', 'jira'];
 
+// A deal metric shows one row per stage or per owner. The owner is a person.
+const DEAL_GROUPS = ['stage', 'person'];
+
 // The metrics that the query compiler accepts (backend `METRICS`), for the custom widget form.
 // `compare`: a KPI can take a comparison period. `groupBy`: the dimensions of a chart or table.
 export const WIDGET_METRICS: { key: string; compare: boolean; groupBy: string[] }[] = [
   { key: 'hours', compare: true, groupBy: ['team', 'person', 'project'] },
   { key: 'billable_ratio', compare: true, groupBy: ['team', 'person', 'project'] },
-  { key: 'pipeline', compare: false, groupBy: [] },
+  { key: 'pipeline', compare: false, groupBy: DEAL_GROUPS },
+  { key: 'open_deals', compare: false, groupBy: DEAL_GROUPS },
+  { key: 'open_deal_value', compare: false, groupBy: DEAL_GROUPS },
+  { key: 'deals_by_status', compare: false, groupBy: DEAL_GROUPS },
   { key: 'delivery_health', compare: false, groupBy: ['project'] },
 ];
 

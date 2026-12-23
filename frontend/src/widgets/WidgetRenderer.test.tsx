@@ -236,6 +236,8 @@ describe('WidgetRenderer', () => {
   it('[REQ-024] keeps the API order for a ranked chart whose first column is not a named thing', () => {
     const months: QueryResult = { columns: ['month', 'hours'], rows: [['2026-01', 5], ['2026-02', 9], ['2026-03', 7]] };
     expect(rankOrder(months)).toEqual([0, 1, 2]);
+    // The stages of a pipeline keep their order: a sort by value would hide where the deals stop.
+    expect(rankOrder({ columns: ['stage', 'open_deals'], rows: [['Lead', 2], ['Offer', 7], ['Contract', 4]] })).toEqual([0, 1, 2]);
     expect(rankOrder({ columns: ['team', 'hours'], rows: [['A', 5], ['B', 9], ['C', null]] })).toEqual([1, 0, 2]);
   });
 

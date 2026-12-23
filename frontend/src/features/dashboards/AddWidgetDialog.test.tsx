@@ -66,7 +66,15 @@ it('[REQ-033] one click adds a ready widget with its name, form and size, and th
     'Hours per projectBar chartAdd',
   ]);
   expect(await screen.findByRole('region', { name: 'Jira' })).toHaveTextContent('Delivery health per project');
-  expect(screen.getByRole('region', { name: 'HubSpot' })).toHaveTextContent('Deals, all stages');
+  const hubspot = screen.getByRole('region', { name: 'HubSpot' });
+  expect(within(hubspot).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    'Deals, all stagesKPIAdd',
+    'Open dealsKPIAdd',
+    'Open deal valueKPIAdd',
+    'Open deals per stageBar chartAdd',
+    'Open deal value per stageBar chartAdd',
+    'Deals per ownerTableAdd',
+  ]);
   expect((await axe(view.container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
 
   const add = screen.getByRole('button', { name: 'Add Hours per team' });
@@ -90,6 +98,17 @@ it('[REQ-033] one click adds a ready widget with its name, form and size, and th
   expect(onClose).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(onClose).toHaveBeenCalled();
+});
+
+it('[REQ-033] a ready HubSpot widget saves the deal metric and its grouping', async () => {
+  open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Add Open deals per stage' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Add Deals per owner' }));
+  await waitFor(() => expect(posted).toHaveLength(2));
+  expect(posted).toMatchObject([
+    { type: 'bar', query: { metric: 'open_deals', dimensions: ['stage'] }, layout: { w: 12, h: 5 } },
+    { type: 'table', query: { metric: 'deals_by_status', dimensions: ['person'] } },
+  ]);
 });
 
 it('[REQ-033] a widget that the dashboard already has shows as added', async () => {
@@ -124,9 +143,10 @@ it('[REQ-033] a custom chart can show one row per team, and Back returns to the 
   await save();
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(posted[0]).toMatchObject({ type: 'bar', query: { metric: 'hours', dimensions: ['team'] } });
-  // Deals are one number: no grouping is offered.
-  await userEvent.selectOptions(screen.getByLabelText('Metric'), 'pipeline');
-  expect(screen.queryByLabelText('Group by')).toBeNull();
+  // A deal metric shows one row per stage or per owner, not per team.
+  await userEvent.selectOptions(screen.getByLabelText('Metric'), 'open_deals');
+  const groups = within(screen.getByLabelText('Group by')).getAllByRole('option');
+  expect(groups.map((o) => o.textContent)).toEqual(['No grouping', 'Stage', 'Person']);
   await userEvent.click(screen.getByRole('button', { name: 'Back to ready widgets' }));
   expect(screen.getByRole('button', { name: 'Custom widget' })).toHaveFocus();
 });

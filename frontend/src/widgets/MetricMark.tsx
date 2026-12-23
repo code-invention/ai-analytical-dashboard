@@ -6,6 +6,9 @@ const METRIC_MARKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
   hours: { icon: Clock, tone: 'brand' },
   billable_ratio: { icon: Percent, tone: 'teal' },
   pipeline: { icon: Handshake, tone: 'violet' },
+  open_deals: { icon: Handshake, tone: 'violet' },
+  open_deal_value: { icon: Handshake, tone: 'violet' },
+  deals_by_status: { icon: Handshake, tone: 'violet' },
   delivery_health: { icon: Activity, tone: 'orange' },
 };
 // A widget on an uploaded file, or a metric without its own mark.
