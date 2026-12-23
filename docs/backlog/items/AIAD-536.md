@@ -3,7 +3,7 @@ key: AIAD-536
 type: task
 title: Show the Asana tasks of the linked projects and the deal stage names on
   the client page
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - backend
@@ -39,3 +39,5 @@ The hours of MOCO stay off the client page: the Tech Lead took the MOCO part off
 - 2026-12-23 (main-session): Scope made smaller (main session): the client page gets the Asana tasks and the deal stage names. The joined project widget moves to AIAD-537. The MOCO hours stay off the client page until the Tech Lead decides (decision of 2026-12-15).
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): Review round 2 of PR #459: APPROVE on bd6d873b. Round 1 asked for one change: the header figure Open tasks counted a task of two linked Asana projects twice. Fix: the API gives tasks.totals with a count of distinct tasks. Two findings that do not block go to AIAD-537: a test of the 0072 downgrade, and the estimate of the brief.
+- 2026-12-23 (main-session): in_review -> done
