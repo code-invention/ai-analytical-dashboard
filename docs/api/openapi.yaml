@@ -219,7 +219,8 @@ paths:
         returns 422. A task of two projects
         counts in each project, and once in a result without a dimension. The global date filter
         counts the selected days only. The ETag covers
-        tenant, request, last sync time and aggregate refresh state; a repeat
+        tenant, request, last sync time, aggregate refresh state and the date of today in
+        Europe/Berlin (an overdue figure changes at midnight without a sync); a repeat
         with If-None-Match returns 304. A widget filter on a dimension other than the grouping
         dimension, or filters on more than one dimension, return 422. A global filter the query
         cannot apply is listed in filterNotes as filter_not_applicable:<dimension> (REQ-027).
@@ -2629,7 +2630,7 @@ components:
             a dimension returns 422. It is also null when a
             relative compare_to has no period (no time_range and no complete date filter, or no
             overlap between them); filterNotes then holds compare_needs_date_range. A snapshot metric (a deal metric,
-            delivery_health) has no time axis: its compare_to is dropped, compareRows is null and
+            a task metric, notion_projects, delivery_health) has no time axis: its compare_to is dropped, compareRows is null and
             filterNotes holds compare_not_supported.
         freshness: { type: array, items: { $ref: "#/components/schemas/Freshness" } }
         filterNotes: { type: array, items: { type: string } }
