@@ -1,7 +1,7 @@
 # AIAD-530: Read the HubSpot pipelines and store the stage name of each deal
 
-**Story:** AIAD-18 · **Requirement IDs:** REQ-006, REQ-016, REQ-009, REQ-077, REQ-090 · **Labels:** backend, data · **Estimate:** M
-**Risk:** risk:high — A migration adds two columns to `core.deal`, and the HubSpot sync makes one more read. No personal data and no auth change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
+**Story:** AIAD-18 · **Requirement IDs:** REQ-006, REQ-016, REQ-009, REQ-018, REQ-077, REQ-088, REQ-090 · **Labels:** backend, data · **Estimate:** M
+**Risk:** risk:high — A migration adds two columns to `core.deal`, and the HubSpot sync makes one more read. A stage has no personal data. The follow-up of AIAD-289 changes personal data: the name and the email address of a person that only HubSpot knows follow HubSpot (REQ-018). No auth change. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-289
 **Branch:** `feat/AIAD-530-hubspot-stage-names` off `development` · **Approx. changed lines:** 350 of code and tests, plus docs
 **Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator).

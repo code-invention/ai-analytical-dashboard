@@ -379,8 +379,8 @@ async def test_req018_an_owner_of_a_moco_person_changes_the_identity_email_and_n
 
 
 @pytest.mark.integration
-@pytest.mark.req("REQ-006")
-async def test_req006_a_person_that_only_hubspot_knows_follows_the_name_and_email_of_hubspot(
+@pytest.mark.req("REQ-018")
+async def test_req018_a_person_that_only_hubspot_knows_follows_the_name_and_email_of_hubspot(
     worker_engine: AsyncEngine, migrated_url: str
 ) -> None:
     await _page(worker_engine, [_owner(name=None)])
