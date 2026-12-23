@@ -265,7 +265,7 @@ async def test_req028_deals_match_the_pipeline_kpi(client: httpx.AsyncClient) ->
     assert [row[0] for row in await _kpi(client, query, {})] == [len(records)]
     assert sorted(r["deal_name"] for r in records) == ["Deal 1", "Deal 2", "Deal 3", "Deal 4"]
     assert sum(r["company_name"] == "Synthetic Company" for r in records) == 3
-    # A deal shows names and no ID.
+    # A deal shows names. Its one ID is the client of its company, for the Client 360 link.
     assert list(records[0]) == [
         "deal_name",
         "stage_name",
@@ -274,7 +274,9 @@ async def test_req028_deals_match_the_pipeline_kpi(client: httpx.AsyncClient) ->
         "close_date",
         "owner_name",
         "company_name",
+        "client_id",
     ]
+    assert sum(r["client_id"] == C for r in records) == 3
 
 
 @pytest.mark.req("REQ-019")

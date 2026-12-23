@@ -395,6 +395,29 @@ async def test_req018_a_person_that_only_hubspot_knows_follows_the_name_and_emai
 
 
 @pytest.mark.integration
+@pytest.mark.req("REQ-018")
+async def test_req018_a_person_of_two_hubspot_owners_keeps_its_name(
+    worker_engine: AsyncEngine, migrated_url: str
+) -> None:
+    await _page(worker_engine, [_owner()])
+    engine = create_engine(migrated_url)
+    with engine.begin() as conn:
+        # What the people matching leaves for two owners with one email: one person.
+        conn.execute(
+            text(
+                "INSERT INTO core.person_identity (tenant_id, person_id, source, external_id,"
+                " email) SELECT tenant_id, person_id, 'hubspot', '502', email"
+                " FROM core.person_identity WHERE tenant_id = :t AND source = 'hubspot'"
+            ),
+            {"t": TENANT},
+        )
+    engine.dispose()
+    await _page(worker_engine, [_owner("502", "Second Owner"), _owner("501", "First Owner")])
+    names = _rows(migrated_url, "SELECT name FROM core.person WHERE tenant_id = :t")
+    assert names == [("Synthetic Owner",)]
+
+
+@pytest.mark.integration
 @pytest.mark.req("REQ-077")
 async def test_req077_a_new_owner_without_a_name_never_gets_its_email_as_the_name(
     worker_engine: AsyncEngine, migrated_url: str

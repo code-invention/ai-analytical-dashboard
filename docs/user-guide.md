@@ -201,6 +201,7 @@ A panel opens with the heading **Records: <widget title>**.
 If you selected a value, the heading also shows the name of that value.
 The panel shows the records that match the value and the filters.
 The records show names, for example the person, the team and the project of a time entry.
+A deal shows its name, its stage, its status, its amount, its close date, its owner and its company.
 A value without an ID, for example **No team**, has no records.
 
 If there are too many records, the panel shows only the first records.
@@ -243,6 +244,14 @@ Select **Add** next to a widget. The widget appears on the dashboard, and the bu
 You can add more than one widget. Select **Done** to close the dialog.
 A Jira or HubSpot widget shows only when that source is connected.
 
+HubSpot has these ready widgets:
+
+- **Deals, all stages**, **Open deals** and **Open deal value**: one number each.
+- **Open deals per stage** and **Open deal value per stage**: one bar for each stage. The stages show in the order of the HubSpot pipeline, not by value. If the tenant has more than one pipeline, the name of a stage starts with the name of its pipeline.
+- **Deals per owner**: a table with one row for each deal owner. It shows the open deals, the won deals, the lost deals and the open deal value. Deals without an owner are in the row **No person**.
+
+A stage shows its HubSpot name after the first sync that reads the pipelines. Before that, it shows its HubSpot ID.
+
 For a widget with a target, a comparison period or an uploaded dataset, select **Custom widget**.
 Enter or choose these fields:
 
@@ -253,7 +262,7 @@ Enter or choose these fields:
 If you choose **Synced metric**:
 
 - **Metric**: choose one metric.
-- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person** or **Project**, where the metric has them.
+- **Group by** (not for a KPI): choose **No grouping**, **Team**, **Person**, **Project** or **Stage**, where the metric has them. A deal metric has **Stage** and **Person**. The person is the deal owner.
 - **Comparison period** (KPI only, and only for a metric with a time axis): choose **No comparison**, **Previous period** or **Same period last year**.
 - **Target** (KPI only): enter a number, for example 120 or 0.8.
 
@@ -310,6 +319,9 @@ The table lists these metrics:
 | --- | --- | --- |
 | Hours | MOCO | All hours that people logged in MOCO, billable or not. A dashboard counts the days of its period. |
 | Deals | HubSpot | The number of all HubSpot deals, in every stage. |
+| Open deals | HubSpot | The number of HubSpot deals that are not closed. HubSpot decides when a deal is closed: its stage is a won stage or a lost stage. A chart shows the stages in the order of the pipeline. |
+| Open deal value | HubSpot | The sum of the amounts of all open HubSpot deals. A deal without an amount adds nothing. Amounts in different currencies are added as they are. |
+| Deals by status | HubSpot | Four figures for each deal owner or stage: the open deals, the won deals, the lost deals, and the sum of the amounts of the open deals. |
 | Delivery health | Jira | Three figures for each Jira project: the overdue share, the sprint completion and the open bugs. |
 
 The page is read-only.

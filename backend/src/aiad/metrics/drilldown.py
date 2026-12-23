@@ -65,7 +65,8 @@ _ISSUE = Detail(
     base_where="resolved_at IS NULL",
     dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
 )
-# A deal shows names (stage, owner, company) and no ID, as a time entry does.
+# A deal shows names (stage, owner, company). Its one ID is the client of the company, for the
+# Client 360 link.
 _DEAL = Detail(
     "curated.v_deal",
     (
@@ -76,6 +77,7 @@ _DEAL = Detail(
         ("close_date", "date"),
         ("owner_name", "string"),
         ("company_name", "string"),
+        ("client_id", "uuid"),
     ),
     "close_date DESC NULLS LAST, deal_id",
     dimension_where={
