@@ -2343,7 +2343,7 @@ components:
       properties: { status: { const: no_linked_record } }
     Client360:
       type: object
-      required: [clientId, name, links, hours, deals, delivery, teamos]
+      required: [clientId, name, links, hours, deals, delivery, tasks, teamos]
       properties:
         clientId: { type: string, format: uuid }
         name: { type: string }
@@ -2353,7 +2353,7 @@ components:
           items:
             type: object
             properties:
-              source: { type: string, enum: [moco, jira, teamos, hubspot] }
+              source: { type: string, enum: [moco, jira, teamos, hubspot, asana] }
               sourceId: { type: string }
               name: { type: [string, "null"] }
               url:
@@ -2362,7 +2362,8 @@ components:
                 description: >-
                   Link to the record in the source system. https only, built by the server from
                   the connector host and the source ID, never from record content. Null when
-                  unknown (no connector, invalid base URL, HubSpot, or a malformed TeamOS page ID).
+                  unknown (no connector, invalid base URL, HubSpot, Asana, or a malformed TeamOS
+                  page ID).
         hours:
           oneOf:
             - { $ref: "#/components/schemas/NoLinkedRecord" }
@@ -2396,7 +2397,7 @@ components:
                     properties:
                       id: { type: string, format: uuid }
                       name: { type: string }
-                      stage: { type: [string, "null"] }
+                      stage: { type: [string, "null"], description: "The name of the stage in HubSpot; the stage ID when the name is not stored" }
                       amount: { type: [number, "null"] }
                       currency: { type: string }
                       closeDate: { type: [string, "null"], format: date }
@@ -2420,6 +2421,27 @@ components:
                       overdueShare: { type: [number, "null"] }
                       sprintCompletion: { type: [number, "null"] }
                       openBugs: { type: integer }
+        tasks:
+          oneOf:
+            - { $ref: "#/components/schemas/NoLinkedRecord" }
+            - type: object
+              required: [status, projects]
+              properties:
+                status: { const: ok }
+                projects:
+                  type: array
+                  description: >-
+                    The Asana projects that link to a project of the client, by name. The figures
+                    are counts: a task has no name and no person in AIAD. A task is overdue when
+                    it is open and its due date is before today.
+                  items:
+                    type: object
+                    properties:
+                      projectId: { type: string, format: uuid }
+                      name: { type: string }
+                      openTasks: { type: integer }
+                      overdueTasks: { type: integer }
+                      completedTasks: { type: integer }
         teamos:
           oneOf:
             - { $ref: "#/components/schemas/NoLinkedRecord" }

@@ -103,16 +103,18 @@ function projectFacts(teamos: Client360['teamos']): Fact[] {
 }
 
 // The client and its key figures in one card; a fact shows only for a source that the tenant uses.
-function ClientHeader({ c, jira, hubspot, sources, recordsOf, flagged }: {
+function ClientHeader({ c, jira, hubspot, asana, sources, recordsOf, flagged }: {
   c: Client360;
   jira: boolean;
   hubspot: boolean;
+  asana: boolean;
   sources: [SourceName, boolean][];
   recordsOf: (source: SourceName) => string[];
   flagged: AtRiskProject[] | undefined;
 }) {
   const deals = c.deals.status === 'ok' ? c.deals.deals : null;
   const h = jira ? health(c.delivery, flagged) : null;
+  const tasks = c.tasks?.status === 'ok' ? c.tasks.projects : null;
   const facts: Fact[] = [
     ...projectFacts(c.teamos),
     ...(hubspot
@@ -129,6 +131,15 @@ function ClientHeader({ c, jira, hubspot, sources, recordsOf, flagged }: {
               </span>
             ),
             sub: h ? cs.deliveryOverdue : c.delivery.status === 'ok' ? cs.noProjects : cs.noLinkedRecord,
+          },
+        ]
+      : []),
+    ...(asana
+      ? [
+          {
+            label: cs.tasksStat,
+            value: tasks ? String(tasks.reduce((n, p) => n + p.openTasks, 0)) : cs.placeholder,
+            sub: tasks ? cs.tasksOverdue(tasks.reduce((n, p) => n + p.overdueTasks, 0)) : cs.noLinkedRecord,
           },
         ]
       : []),
@@ -183,10 +194,12 @@ export function Client360View({ clientId }: { clientId: string }) {
     );
   }
   const c = q.data;
-  // Jira and HubSpot show only when the tenant has the connector enabled; they stay hidden while the check fails.
+  // Jira, HubSpot and Asana show only when the tenant has the connector enabled; they stay hidden while the check fails.
   const enabled = (source: SourceName) => freshness.data?.some((s) => s.source === source) === true;
   const jira = enabled('jira');
   const hubspot = enabled('hubspot');
+  const asana = enabled('asana');
+  const tasks: Client360['tasks'] & object = c.tasks ?? { status: 'no_linked_record' };
   // The flags matter only for a client with Jira projects; any other client does not wait for them.
   if (jira && c.delivery.status === 'ok' && c.delivery.projects.length > 0 && flagged.isPending) {
     return <p role="status">{strings.loading}</p>;
@@ -194,17 +207,22 @@ export function Client360View({ clientId }: { clientId: string }) {
   // MOCO has no client records in AIAD (MOCO scope, 2026-11-30), so the page shows no MOCO part
   // (Tech Lead, 2026-12-15). The API still sends the hours section; the page does not read it.
   const links = c.links.filter(
-    (l) => l.source !== 'moco' && (l.source !== 'jira' || jira) && (l.source !== 'hubspot' || hubspot),
+    (l) =>
+      l.source !== 'moco' &&
+      (l.source !== 'jira' || jira) &&
+      (l.source !== 'hubspot' || hubspot) &&
+      (l.source !== 'asana' || asana),
   );
   const recordsOf = (s: SourceName) => links.filter((x) => x.source === s).map((x) => x.name ?? x.sourceId);
   const sources: [SourceName, boolean][] = [
     ['teamos', c.teamos.status === 'ok'],
     ...(jira ? ([['jira', c.delivery.status === 'ok']] as [SourceName, boolean][]) : []),
     ...(hubspot ? ([['hubspot', c.deals.status === 'ok']] as [SourceName, boolean][]) : []),
+    ...(asana ? ([['asana', tasks.status === 'ok']] as [SourceName, boolean][]) : []),
   ];
   return (
     <>
-      <ClientHeader c={c} jira={jira} hubspot={hubspot} sources={sources} recordsOf={recordsOf} flagged={flagged.data} />
+      <ClientHeader c={c} jira={jira} hubspot={hubspot} asana={asana} sources={sources} recordsOf={recordsOf} flagged={flagged.data} />
       {links.length === 0 && <p className="-mt-3 mb-6 text-body text-text-muted">{cs.noLinks}</p>}
       {c.teamos.status === 'ok' && c.teamos.projects.length > 0 ? (
         <ProjectsSection projects={c.teamos.projects} />
@@ -231,7 +249,7 @@ export function Client360View({ clientId }: { clientId: string }) {
         </SectionCard>
       )}
       {jira && (
-        <SectionCard title={cs.deliveryTitle} source={cs.sources.jira} section={c.delivery}>
+        <SectionCard className={asana ? 'mb-6' : undefined} title={cs.deliveryTitle} source={cs.sources.jira} section={c.delivery}>
           {(d) => (
             <>
               <DataTable
@@ -249,6 +267,19 @@ export function Client360View({ clientId }: { clientId: string }) {
               />
               <FlaggedProjects ids={d.projects.map((p) => p.projectId)} flagged={flagged.data} failed={flagged.isError} />
             </>
+          )}
+        </SectionCard>
+      )}
+      {asana && (
+        <SectionCard title={cs.tasksTitle} source={cs.sources.asana} section={tasks}>
+          {(t) => (
+            // Counts only: an Asana task has no name and no person in AIAD.
+            <DataTable
+              caption={cs.tasksTitle}
+              columns={cs.tasksColumns}
+              numeric={[false, true, true, true]}
+              rows={t.projects.map((p) => [p.name, p.openTasks, p.overdueTasks, p.completedTasks])}
+            />
           )}
         </SectionCard>
       )}
