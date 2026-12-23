@@ -3,12 +3,14 @@
 Input passes the connector allowlist again, so an unfiltered payload cannot reach `core`. Upserts
 are keyed on (tenant, source, source_id), so a re-run creates no duplicates. An owner becomes a
 person with a `hubspot` identity; the `people.match` job then joins it to the person of another
-source with the same email. An owner that has a person already changes only the email of its
-identity, so HubSpot never renames a person. The company of a deal is set at run end from the
-stored links (`link_deal_companies`), so a link that HubSpot removed leaves `core` too. The name
-and the order of the stage of a deal are set at run end too (`label_deal_stages`), from the
-stored pipeline stages. Runs in the worker session, which carries the tenant context (RLS).
-Logs carry counts only.
+source with the same email. An owner whose person has an identity of another source changes only
+the email of its own identity, so HubSpot never renames a person of MOCO, Jira or Entra ID. A
+person that only HubSpot knows follows HubSpot: its name and its email stay up to date.
+
+The company of a deal is set at run end from the stored links (`link_deal_companies`), so a link
+that HubSpot removed leaves `core` too. The name and the order of the stage of a deal are set at
+run end too (`label_deal_stages`), from the stored pipeline stages. Runs in the worker session,
+which carries the tenant context (RLS). Logs carry counts only.
 """
 
 import uuid
@@ -152,12 +154,42 @@ async def _owner_person(session: AsyncSession, tenant_id: str, source_id: str) -
     return found.scalar_one_or_none()
 
 
+async def _refresh_person(
+    session: AsyncSession,
+    tenant_id: str,
+    person_id: uuid.UUID,
+    name: str | None,
+    email: str | None,
+) -> None:
+    """Keep a person that only HubSpot knows up to date: the email, and the name when HubSpot
+    sends one (it replaces the placeholder of an owner that had no name). A person with an
+    identity of another source keeps both (REQ-018)."""
+    other = await session.execute(
+        select(PersonIdentity.person_id)
+        .where(
+            PersonIdentity.tenant_id == tenant_id,
+            PersonIdentity.person_id == person_id,
+            PersonIdentity.source != SOURCE,
+        )
+        .limit(1)
+    )
+    if other.first() is not None:
+        return
+    values: dict[str, Any] = {"email": email}
+    if name is not None:
+        values["name"] = name
+    await session.execute(
+        update(Person).where(Person.tenant_id == tenant_id, Person.id == person_id).values(**values)
+    )
+
+
 async def _upsert_owner(
     session: AsyncSession, tenant_id: str, source_id: str, owner: Payload
 ) -> bool:
     """False when the owner is new and has no name and no email."""
     name, email = _text(owner, "name"), _text(owner, "email")
-    if await _owner_person(session, tenant_id, source_id) is not None:
+    person_id = await _owner_person(session, tenant_id, source_id)
+    if person_id is not None:
         await session.execute(
             update(PersonIdentity)
             .where(
@@ -167,6 +199,7 @@ async def _upsert_owner(
             )
             .values(email=email)
         )
+        await _refresh_person(session, tenant_id, person_id, name, email)
         return True
     if name is None and email is None:
         return False
