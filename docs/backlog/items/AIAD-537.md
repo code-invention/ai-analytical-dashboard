@@ -3,7 +3,7 @@ key: AIAD-537
 type: task
 title: Show one row for each AIAD project with the figures of its linked apps as
   a dashboard widget
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - backend
@@ -35,3 +35,5 @@ The apps join at the project. A dashboard widget shows one row for each AIAD pro
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): Review round 2 of PR #460: APPROVE on 4df14d17. Round 1 was an APPROVE with four text and test findings, fixed in this PR. Three findings of round 2 that do not block go to AIAD-538: a test of its own for the 0073 downgrade, a unit test of the grouped_only rule, and the app-name mapping only for the records of project_overview.
+- 2026-12-23 (main-session): in_review -> done
