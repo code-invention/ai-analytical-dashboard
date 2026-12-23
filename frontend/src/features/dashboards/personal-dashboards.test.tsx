@@ -111,6 +111,16 @@ it('[REQ-094] the dashboards of the connected apps show above the tabs, each wit
   expect((await axe(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
 });
 
+it('[REQ-094] a ready dashboard without the name of an app shows in the apps part with a neutral mark', async () => {
+  routes['GET /api/dashboards'] = () =>
+    Response.json([{ id: 'x', title: 'Team board', kind: 'shared', editable: false, prebuilt: true }, overview]);
+  open('/dashboards');
+  const apps = await screen.findByRole('region', { name: 'From your apps' });
+  expect(within(apps).getByRole('link', { name: 'Team board' })).toHaveAttribute('href', '/dashboards/x');
+  // No logo of an app: the card has the mark of a dashboard.
+  expect(apps.querySelector('img')).toBeNull();
+});
+
 it('[REQ-094] without an app dashboard the page has no apps section', async () => {
   routes['GET /api/dashboards'] = () => Response.json([overview]);
   open('/dashboards');

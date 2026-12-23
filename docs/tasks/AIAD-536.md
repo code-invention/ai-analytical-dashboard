@@ -23,6 +23,13 @@ A user who links an Asana project to a project of a client expects the Asana wor
 - Synthetic data only in code and tests (ADR-008, REQ-078).
 - No Tech Lead merge path changes.
 
+## Follow-ups of the review of PR #458 (AIAD-535)
+The review of PR #458 approved the PR with four findings that do not block. This task handles them.
+- The docstring of migration 0071 and the brief of AIAD-535 now say that the title list of `app.ensure_prebuilt_dashboard` also loses the title 'Capacity and Delivery'. The PR text of #458 has the same sentence.
+- The test of a failed incremental run now also checks that no `dashboards.seed_app` job is queued.
+- A test covers the app card of a ready dashboard without the name of an app (the neutral mark).
+- Not changed: the app-dashboard job and the Management Overview job are queued in one transaction. A failure rolls back both, and no job row stays. The next successful sync of the source then queues both again, so a transaction of its own gives no extra safety here.
+
 ## Out of scope
 - The joined project widget with the figures of all linked apps (AIAD-537).
 - A list of the tasks of a project, and Asana people.

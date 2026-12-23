@@ -1,7 +1,9 @@
 """The dashboard of each connected app (AIAD-535, REQ-094).
 
 `app.ensure_prebuilt_dashboard` creates a dashboard only for a title in its list. The list gets
-the titles of the five app dashboards. The rest of the function is the one of migration 0041.
+the titles of the five app dashboards. It loses the title 'Capacity and Delivery': migration 0060
+removed that dashboard, so the function must not create it again. The rest of the function is
+the one of migration 0041.
 
 `app.prebuilt_dashboard_count` counted each dashboard of the system owner. The Admin state of
 the standard dashboards reads it, so an app dashboard alone made the state "created". The
