@@ -3,7 +3,7 @@ key: AIAD-535
 type: task
 title: Create one dashboard per connected app after its first import, and test
   that each synced entity has a screen
-status: in_review
+status: done
 parent: AIAD-41
 labels:
   - backend
@@ -37,3 +37,5 @@ Each connected app has its own dashboard, created after the first successful imp
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): Review of d7b9ef64: APPROVE. Findings 1 to 4 (non-blocking, nits) go into AIAD-536 as a follow-up section: the text on the removed title, a test for a failed incremental run, the shared enqueue transaction, the fallback mark of the app card.
+- 2026-12-23 (main-session): in_review -> done
