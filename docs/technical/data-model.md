@@ -129,8 +129,8 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_pipeline` | View | Pipeline (deals). No application code reads it since AIAD-531. | 0023 |
 | `curated.v_deal` | View | One row per HubSpot deal: name, status (`open`, `won`, `lost`), amount, close date, stage name and stage position, owner name, company name and client ID. The deal metrics of the widget queries and their drill-down read this view. | 0067 |
 | `curated.v_work_item` | View | One row per Asana task and project: subtype, completed flag and time, created time, due date, overdue flag, project name and client ID. No task name and no person. The task metrics of the widget queries and their drill-down read this view. | 0069 |
-| `curated.v_absence_day` | View | One row per person and day of absence, with the names of the person and of the teams. Dates only, no reason. The drill-down of `absence_days` reads it. The chat tools refuse it. | 0070 |
-| `curated.v_absence_daily` | View | Absence days per day and per person or team, in the shape of `curated.v_hours_daily`. The metric `absence_days` reads it. The chat tools refuse it. | 0070 |
+| `curated.v_absence_day` | View | One row per person and day of absence, with the names of the person and of the teams. Dates only, no reason. The drill-down of `absence_days` reads it. The chat tools refuse it, and `aiad_ai` has no SELECT on it (0071). | 0070, 0071 |
+| `curated.v_absence_daily` | View | Absence days per day and per person or team, in the shape of `curated.v_hours_daily`. The metric `absence_days` reads it. The chat tools refuse it, and `aiad_ai` has no SELECT on it (0071). | 0070, 0071 |
 | `curated.v_source_project` | View | One row per project of a source: name, source, status name, client name, start date and end date. The metric `notion_projects` and its drill-down read the Notion rows. | 0070 |
 | `curated.v_delivery_health` | View | Delivery health per project, with the name of the project. | 0023, 0060 |
 | `curated.v_entity_name` | View | Person name and ID, read by `resolve_entity`. | 0031, 0036 |

@@ -30,6 +30,12 @@ The test lists these stored entities as gaps, each with its reason. A gap is a d
 - MOCO: `employment` (utilization is deferred), `task`, `budget`, `invoice`, `planned_billing`, `cost_rate` (their metrics are deferred, REQ-019).
 - Jira: `issue_status_change` (no view reads the status changes).
 
+## Follow-ups of the review of PR #457 (AIAD-534)
+The review of PR #457 approved the PR with three findings that do not block. This task fixes them.
+- Migration 0071 revokes SELECT on `curated.v_absence_day` and `curated.v_absence_daily` from `aiad_ai`. The parser check of the chat tools was the only control on these views. The test of REQ-067 names the two views as the exception to "SELECT on each curated relation".
+- The docs name the route that stays open: `aiad_ai` can read `curated.agg_capacity_daily`, and with the MOCO area `employments` on, a weekday without a row can show a day of absence. If the chat may read that table is a decision of the Tech Lead.
+- The text of the chat tool `propose_changes` limits a donut of `absence_days` to the dimension person.
+
 ## Out of scope
 - A project page and a client page across apps (AIAD-536).
 - New metrics. A dashboard shows only what the compiler has today, so the Jira dashboard has one widget.

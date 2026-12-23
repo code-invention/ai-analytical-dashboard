@@ -7,6 +7,11 @@ the titles of the five app dashboards. The rest of the function is the one of mi
 the standard dashboards reads it, so an app dashboard alone made the state "created". The
 function now counts the Management Overview only.
 
+The chat role loses SELECT on the two absence views of migration 0070 (review of PR #457). The
+parser check of the chat tools was the only control between the model and the absence days of
+each person. The database now refuses `aiad_ai` too. Widgets and the drill-down run as
+`aiad_app`, so they keep their access.
+
 Revision ID: 0071
 Revises: 0070
 """
@@ -22,6 +27,15 @@ _ROLE = "string_to_array(current_setting('app.roles', true), ',')"
 _TENANT = "NULLIF(current_setting('app.tenant_id', true), '')"
 _OLD_TITLES = "'Management Overview', 'Capacity and Delivery'"
 _TITLES = "'Management Overview', 'MOCO', 'Notion', 'Jira', 'HubSpot', 'Asana'"
+_REVOKE = "REVOKE SELECT ON curated.v_absence_day, curated.v_absence_daily FROM aiad_ai"
+_GRANT = "GRANT SELECT ON curated.v_absence_day, curated.v_absence_daily TO aiad_ai"
+
+
+def _absence_grant(statement: str) -> None:
+    # The owner of the views gave the grant (default privileges of 0001), so the owner changes it.
+    op.execute("SET LOCAL ROLE aiad_curated_owner")
+    op.execute(statement)
+    op.execute("RESET ROLE")
 
 
 def _ensure(titles: str) -> str:
@@ -87,8 +101,10 @@ def upgrade() -> None:
     # CREATE OR REPLACE keeps the owner and the grants of migration 0041.
     op.execute(_ensure(_TITLES))
     op.execute(_count(" AND d.title = 'Management Overview'"))
+    _absence_grant(_REVOKE)
 
 
 def downgrade() -> None:
     op.execute(_ensure(_OLD_TITLES))
     op.execute(_count(""))
+    _absence_grant(_GRANT)

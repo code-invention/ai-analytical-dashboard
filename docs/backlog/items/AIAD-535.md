@@ -3,13 +3,14 @@ key: AIAD-535
 type: task
 title: Create one dashboard per connected app after its first import, and test
   that each synced entity has a screen
-status: backlog
+status: in_review
 parent: AIAD-41
 labels:
   - backend
   - frontend
-  - risk:medium
+  - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/458
 ---
 ## Goal
 Each connected app has its own dashboard, created after the first successful import of that app: MOCO, Jira, TeamOS, HubSpot and Asana. A tenant that imported before this task gets the dashboards after its next sync. A test fails when a connector stores an entity that no screen shows, so a new entity cannot go unseen.
@@ -34,3 +35,5 @@ Each connected app has its own dashboard, created after the first successful imp
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review

@@ -30,6 +30,9 @@ LIST_TABLES_INFO_SCHEMA = text(
 )
 
 
+# The absence days of each person: the chat role has no grant on these views (migration 0071).
+NOT_FOR_THE_CHAT = frozenset({"curated.v_absence_day", "curated.v_absence_daily"})
+
 CAN_READ = (
     "SELECT has_schema_privilege(current_user, :s, 'USAGE')"
     " AND has_table_privilege(current_user, :r, 'SELECT')"

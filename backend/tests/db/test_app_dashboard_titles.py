@@ -16,6 +16,37 @@ _GRANTS = (
     f" has_function_privilege('aiad_app', '{_COUNT}', 'EXECUTE'),"
     f" has_function_privilege('aiad_worker', '{_COUNT}', 'EXECUTE')"
 )
+# The chat role and the app role on the two absence views.
+_ABSENCE = (
+    "SELECT has_table_privilege('aiad_ai', 'curated.v_absence_day', 'SELECT'),"
+    " has_table_privilege('aiad_ai', 'curated.v_absence_daily', 'SELECT'),"
+    " has_table_privilege('aiad_app', 'curated.v_absence_day', 'SELECT'),"
+    " has_table_privilege('aiad_app', 'curated.v_absence_daily', 'SELECT')"
+)
+
+
+@pytest.mark.req("REQ-067")
+@pytest.mark.req("REQ-077")
+def test_req067_migration_0071_takes_the_absence_views_from_the_chat_role(
+    owner_url: str,  # noqa: F811
+    migrated_url: str,  # noqa: F811
+) -> None:
+    config = alembic_config(owner_url)
+    engine = create_engine(migrated_url)
+
+    def grants() -> tuple[bool, ...]:
+        with engine.connect() as conn:
+            return tuple(conn.execute(text(_ABSENCE)).one())
+
+    try:
+        assert grants() == (False, False, True, True)
+        command.downgrade(config, "0070")
+        assert grants() == (True, True, True, True)
+        command.upgrade(config, "head")
+        assert grants() == (False, False, True, True)
+    finally:
+        command.upgrade(config, "head")
+        engine.dispose()
 
 
 @pytest.mark.req("REQ-052")
