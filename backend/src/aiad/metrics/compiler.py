@@ -82,16 +82,19 @@ def _deal_metric(*columns: tuple[str, str], where: str = "", parts: bool = True)
 _TASKS = "count(DISTINCT work_item_id)"
 
 
-def _task_metric(*columns: tuple[str, str], where: str = "", parts: bool = True) -> Metric:
+def _task_metric(*columns: tuple[str, str], where: str = "") -> Metric:
     """An Asana task metric on the view of migration 0069: the state of now, for all tasks or
-    for each project."""
+    for each project.
+
+    The rows of the projects do not add up to the total, because a task of two projects is in
+    both rows. So no task metric has parts of one total, and a donut does not take one.
+    """
     return Metric(
         columns,
         ("asana",),
         "curated.v_work_item",
         snapshot=True,
         snapshot_dimensions=("project",),
-        parts=parts,
         where=where,
     )
 
@@ -117,7 +120,6 @@ METRICS = {
         ("open_tasks", f"{_TASKS} FILTER (WHERE NOT completed)"),
         ("overdue_tasks", f"{_TASKS} FILTER (WHERE is_overdue)"),
         ("completed_tasks", f"{_TASKS} FILTER (WHERE completed)"),
-        parts=False,
     ),
     "delivery_health": Metric(
         (
