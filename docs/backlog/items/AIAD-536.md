@@ -3,7 +3,7 @@ key: AIAD-536
 type: task
 title: Show the Asana tasks of the linked projects and the deal stage names on
   the client page
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - backend
@@ -11,6 +11,7 @@ labels:
   - data
   - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/459
 ---
 ## Goal
 The client page joins one more app. It shows the Asana tasks of the Asana projects that link to the projects of the client: the open, the overdue and the completed tasks for each project. The deals part shows the name of each deal stage, not its HubSpot ID.
@@ -37,3 +38,4 @@ The hours of MOCO stay off the client page: the Tech Lead took the MOCO part off
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): Scope made smaller (main session): the client page gets the Asana tasks and the deal stage names. The joined project widget moves to AIAD-537. The MOCO hours stay off the client page until the Tech Lead decides (decision of 2026-12-15).
 - 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
