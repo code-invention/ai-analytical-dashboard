@@ -8,13 +8,13 @@ parent: AIAD-488
 labels:
   - backend
   - frontend
-  - risk:medium
+  - risk:high
 estimate: S
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/451
 ---
 Environment: dev; deploy `485f7d66` (2026-12-23). Tenant with the Asana sign-in. Found by the Tech Lead on the Data sources page, 2026-12-23.
 
-Requirements: REQ-098, REQ-088, REQ-077 · Risk: risk:medium · Branch: `fix/AIAD-527-asana-import-scope`
+Requirements: REQ-098, REQ-088, REQ-090, REQ-077 · Risk: risk:high · Branch: `fix/AIAD-527-asana-import-scope`
 
 ## Steps to reproduce
 1. Connect Asana with "Connect with Asana" and select projects.
@@ -43,3 +43,4 @@ Severity: major
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): Tech Lead decision 2026-12-23 (main session): after the cause analysis, the Tech Lead chose the recommended fixes, which include that AIAD no longer reads or stores the section name of an Asana task (REQ-098 narrowed), and said: do all in one PR. Bot review of f3cc5f02: APPROVE, risk raised to risk:high (personal-data area); findings 3 (architecture 5.3 access-test wording) and 5 (no brief) go to AIAD-528 and the PR text.
