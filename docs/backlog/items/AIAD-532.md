@@ -2,7 +2,7 @@
 key: AIAD-532
 type: task
 title: Map Asana tasks into core as work items
-status: backlog
+status: in_progress
 parent: AIAD-488
 labels:
   - backend
@@ -29,3 +29,4 @@ Asana tasks are in `core`, in the same model for all tenants, so that views and 
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
