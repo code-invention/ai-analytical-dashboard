@@ -2,7 +2,7 @@
 key: AIAD-289
 type: task
 title: Map HubSpot records from raw into core after each sync page
-status: in_review
+status: done
 parent: AIAD-18
 labels:
   - backend
@@ -28,3 +28,4 @@ Map HubSpot records (`owner`, `company`, `deal`, `deal_company`) from `raw.recor
 - 2026-12-02 (planner): created
 - 2026-12-23 (main-session): backlog -> in_progress
 - 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): in_review -> done
