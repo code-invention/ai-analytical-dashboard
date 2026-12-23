@@ -3,13 +3,14 @@ key: AIAD-527
 type: bug
 title: The Asana first import fails with SourceAccessRejected, and the card
   hides the cause
-status: in_progress
+status: in_review
 parent: AIAD-488
 labels:
   - backend
   - frontend
   - risk:medium
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/451
 ---
 Environment: dev; deploy `485f7d66` (2026-12-23). Tenant with the Asana sign-in. Found by the Tech Lead on the Data sources page, 2026-12-23.
 
@@ -41,3 +42,4 @@ Severity: major
 ## Log
 - 2026-12-23 (main-session): created
 - 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
