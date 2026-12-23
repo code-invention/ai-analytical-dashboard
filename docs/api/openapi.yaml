@@ -2426,9 +2426,19 @@ components:
           oneOf:
             - { $ref: "#/components/schemas/NoLinkedRecord" }
             - type: object
-              required: [status, projects]
+              required: [status, totals, projects]
               properties:
                 status: { const: ok }
+                totals:
+                  type: object
+                  description: >-
+                    The open and the overdue tasks of all linked Asana projects of the client. A
+                    task of two linked projects counts once here, and once in each project row, so
+                    the totals can be lower than the sum of the rows.
+                  required: [openTasks, overdueTasks]
+                  properties:
+                    openTasks: { type: integer }
+                    overdueTasks: { type: integer }
                 projects:
                   type: array
                   description: >-

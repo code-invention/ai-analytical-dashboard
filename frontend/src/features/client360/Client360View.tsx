@@ -114,7 +114,8 @@ function ClientHeader({ c, jira, hubspot, asana, sources, recordsOf, flagged }: 
 }) {
   const deals = c.deals.status === 'ok' ? c.deals.deals : null;
   const h = jira ? health(c.delivery, flagged) : null;
-  const tasks = c.tasks?.status === 'ok' ? c.tasks.projects : null;
+  // Never the sum of the project rows: a task of two linked projects is in both rows.
+  const tasks = c.tasks?.status === 'ok' ? c.tasks.totals : null;
   const facts: Fact[] = [
     ...projectFacts(c.teamos),
     ...(hubspot
@@ -138,8 +139,8 @@ function ClientHeader({ c, jira, hubspot, asana, sources, recordsOf, flagged }: 
       ? [
           {
             label: cs.tasksStat,
-            value: tasks ? String(tasks.reduce((n, p) => n + p.openTasks, 0)) : cs.placeholder,
-            sub: tasks ? cs.tasksOverdue(tasks.reduce((n, p) => n + p.overdueTasks, 0)) : cs.noLinkedRecord,
+            value: tasks ? String(tasks.openTasks) : cs.placeholder,
+            sub: tasks ? cs.tasksOverdue(tasks.overdueTasks) : cs.noLinkedRecord,
           },
         ]
       : []),

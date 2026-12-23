@@ -42,6 +42,8 @@ export interface Client360 {
   }>;
   // The Asana projects that link to a project of the client. An older response lacks the field.
   tasks?: Section<{
+    // A task of two linked projects is in two project rows, and once in the totals.
+    totals: { openTasks: number; overdueTasks: number };
     projects: {
       projectId: string;
       name: string;

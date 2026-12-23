@@ -55,6 +55,13 @@ _TASKS = text(
     "SELECT project_id, project_name, open_tasks, overdue_tasks, completed_tasks"
     " FROM curated.v_client_360_tasks WHERE client_id = :id ORDER BY project_name, project_id"
 )
+# A task of two linked projects is in two project rows: the totals count it once.
+_TASK_TOTALS = text(
+    "SELECT count(DISTINCT w.work_item_id) FILTER (WHERE NOT w.completed) AS open_tasks,"
+    " count(DISTINCT w.work_item_id) FILTER (WHERE w.is_overdue) AS overdue_tasks"
+    " FROM curated.v_work_item w WHERE (w.tenant_id, w.project_id) IN"
+    " (SELECT tenant_id, project_id FROM curated.v_client_360_tasks WHERE client_id = :id)"
+)
 _PROJECTS = text(
     "SELECT project_id, project_name, status, url, last_edited_at, start_date, links,"
     " overview, success_criteria, business_value, team"
@@ -208,9 +215,11 @@ async def client_360(
         }
     if "asana" in project_linked:
         rows = (await session.execute(_TASKS, params)).all()
+        totals = (await session.execute(_TASK_TOTALS, params)).one()
         # Counts only: an Asana task has no name and no person in AIAD (REQ-098).
         body["tasks"] = {
             "status": "ok",
+            "totals": {"openTasks": totals.open_tasks, "overdueTasks": totals.overdue_tasks},
             "projects": [
                 {
                     "projectId": str(r.project_id),

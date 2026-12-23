@@ -162,11 +162,13 @@ it('[REQ-030] [REQ-076] a fully linked client shows the key figures and every se
   expect((await axe(container)).violations).toEqual([]);
 });
 
+// One open, overdue task is in both projects: the rows add up to 6 and 2, the totals say 5 and 1.
 const asanaTasks = {
   status: 'ok',
+  totals: { openTasks: 5, overdueTasks: 1 },
   projects: [
     { projectId: 'a1', name: 'Asana Alpha', openTasks: 4, overdueTasks: 1, completedTasks: 7 },
-    { projectId: 'a2', name: 'Asana Beta', openTasks: 2, overdueTasks: 0, completedTasks: 0 },
+    { projectId: 'a2', name: 'Asana Beta', openTasks: 2, overdueTasks: 1, completedTasks: 0 },
   ],
 };
 
@@ -176,10 +178,10 @@ it('[REQ-030] [REQ-098] with Asana connected the page shows the task counts of e
   await screen.findByRole('heading', { level: 1, name: 'Acme Test GmbH' });
   expect(sourceBadges()).toEqual(['Notion: linked · t-1', 'Jira: linked', 'HubSpot: linked', 'Asana: linked · Asana Alpha']);
   expect(factLabels()).toEqual(['Projects', 'Last update', 'Open deals', 'Delivery health', 'Open tasks']);
-  expect(fact('Open tasks')).toHaveTextContent('Open tasks61 overdue');
+  expect(fact('Open tasks')).toHaveTextContent('Open tasks51 overdue');
   const section = screen.getByRole('region', { name: 'Asana tasks' });
   const rows = within(section).getAllByRole('row').map((r) => r.textContent);
-  expect(rows).toEqual(['ProjectOpen tasksOverdueCompleted', 'Asana Alpha417', 'Asana Beta200']);
+  expect(rows).toEqual(['ProjectOpen tasksOverdueCompleted', 'Asana Alpha417', 'Asana Beta210']);
   expect((await axe(container)).violations).toEqual([]);
 });
 
