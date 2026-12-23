@@ -216,10 +216,50 @@ async def test_req019_pipeline_groups_deals_per_stage_client_and_owner(seeded: E
 
 
 @pytest.mark.req("REQ-019")
+async def test_req019_deal_view_has_one_row_per_deal_with_stage_owner_and_company_names(
+    seeded: Engine,
+) -> None:
+    with seeded.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE core.deal SET stage_label = 'Qualified to buy', stage_position = 3"
+                " WHERE tenant_id = :t AND source_id = 'd1'"
+            ),
+            {"t": T},
+        )
+        conn.execute(
+            text("UPDATE core.deal SET stage = NULL WHERE tenant_id = :t AND source_id = 'd4'"),
+            {"t": T},
+        )
+    with seeded.connect() as conn:
+        rows = {r["deal_name"]: r for r in _rows(conn, "SELECT * FROM curated.v_deal")}
+    assert len(rows) == 4
+    first, second, won, bare = (rows[f"Deal {n}"] for n in (1, 2, 3, 4))
+    # The stage name is the HubSpot name, or the stage ID when no name is stored.
+    assert (first["stage_name"], first["stage_position"]) == ("Qualified to buy", 3)
+    assert (second["stage_name"], second["stage_position"]) == ("qualified", None)
+    # One key per stage of a pipeline, and none for a deal without a stage.
+    assert first["stage_id"] == second["stage_id"] != won["stage_id"]
+    assert (bare["stage_id"], bare["stage_name"], bare["company_name"]) == (None, None, None)
+    assert (first["person_name"], first["owner_name"], str(first["person_id"])) == (
+        "Owner A",
+        "Owner A",
+        A,
+    )
+    assert (won["status"], won["amount"], won["person_name"]) == (
+        "won",
+        Decimal("2000.00"),
+        "Owner B",
+    )
+    assert (first["company_name"], str(first["client_id"])) == ("Synthetic Company", CLIENT)
+
+
+@pytest.mark.req("REQ-019")
 @pytest.mark.req("REQ-029")
 def test_req019_pipeline_returns_no_rows_without_hubspot_data(owner: Engine) -> None:
     with owner.connect() as conn:
         assert _rows(conn, "SELECT * FROM curated.v_pipeline") == []
+        assert _rows(conn, "SELECT * FROM curated.v_deal") == []
         assert _rows(conn, "SELECT * FROM curated.v_delivery_health") == []
 
 
@@ -240,7 +280,10 @@ async def test_req066_views_return_only_the_tenant_rows_and_only_to_management(
     assert visible("v_delivery_health", "aiad_app", OTHER, "management") == 1
     assert visible("v_pipeline", "aiad_app", T, "management") == 3
     assert visible("v_pipeline", "aiad_app", OTHER, "management") == 0
-    for view in ("v_delivery_health", "v_pipeline"):
+    assert visible("v_deal", "aiad_app", T, "management") == 4
+    assert visible("v_deal", "aiad_ai", T, "management") == 4
+    assert visible("v_deal", "aiad_app", OTHER, "management") == 0
+    for view in ("v_delivery_health", "v_pipeline", "v_deal"):
         assert visible(view, "aiad_app", T, "") == 0
         assert visible(view, "aiad_app", T, "admin") == 0
     # The aggregate gives app and AI no row directly; they read the views.
@@ -257,6 +300,7 @@ async def test_req066_views_return_only_the_tenant_rows_and_only_to_management(
         "UPDATE curated.agg_issue_daily SET open_issues = 0",
         "DELETE FROM curated.agg_issue_daily",
         "DELETE FROM curated.v_pipeline",
+        "DELETE FROM curated.v_deal",
         "UPDATE curated.v_delivery_health SET open_bugs = 0",
     ],
 )

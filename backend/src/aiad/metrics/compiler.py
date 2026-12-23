@@ -45,24 +45,52 @@ class Metric:
     columns: tuple[tuple[str, str], ...]  # (output name, aggregate SQL constant)
     sources: tuple[str, ...]
     view: str = _VIEW
-    # A snapshot metric has one row per tenant: no dimension, period or global filter applies.
+    # A snapshot metric shows the state of now: no period and no global filter applies.
     snapshot: bool = False
-    # The one dimension a snapshot view can group by (its view has one row per such entity).
-    snapshot_dimension: str | None = None
+    # The dimensions a snapshot view can group by. For each one the view has the columns
+    # `<name>_id` (a UUID, the key of the row) and `<name>_name`.
+    snapshot_dimensions: tuple[str, ...] = ()
     # The values of its rows add up to one total, so a donut can show them. A ratio does not.
     parts: bool = False
+    # A constant condition on the rows of a snapshot view, for example the open deals only.
+    where: str = ""
+    # Snapshot dimensions whose values have a fixed order (the stages of a pipeline): the view
+    # has the column `<name>_position`.
+    ranked: frozenset[str] = frozenset()
+
+
+_OPEN = "status = 'open'"
+
+
+def _deal_metric(*columns: tuple[str, str], where: str = "", parts: bool = True) -> Metric:
+    """A HubSpot deal metric on the one-row-per-deal view (migration 0067): the state of now,
+    for all deals or grouped by the stage or by the owner (a person)."""
+    return Metric(
+        columns,
+        ("hubspot",),
+        "curated.v_deal",
+        snapshot=True,
+        snapshot_dimensions=("stage", "person"),
+        parts=parts,
+        where=where,
+        ranked=frozenset({"stage"}),
+    )
 
 
 METRICS = {
     # All hours logged, billable or not (Tech Lead, 2026-12-15).
     "hours": Metric((("hours", "COALESCE(sum(booked_hours), 0)"),), ("moco",), parts=True),
     "billable_ratio": Metric((("billable_ratio", _RATIO),), ("moco",)),
-    # The views come from migration 0023. Deals are summed over all stages and currencies.
-    "pipeline": Metric(
-        (("deals", "COALESCE(sum(deal_count), 0)"),),
-        ("hubspot",),
-        "curated.v_pipeline",
-        snapshot=True,
+    # Deals are counted over all stages, and amounts are summed over all currencies.
+    "pipeline": _deal_metric(("deals", "count(*)")),
+    "open_deals": _deal_metric(("open_deals", "count(*)"), where=_OPEN),
+    "open_deal_value": _deal_metric(("open_deal_value", "COALESCE(sum(amount), 0)"), where=_OPEN),
+    "deals_by_status": _deal_metric(
+        ("open_deals", f"count(*) FILTER (WHERE {_OPEN})"),
+        ("won_deals", "count(*) FILTER (WHERE status = 'won')"),
+        ("lost_deals", "count(*) FILTER (WHERE status = 'lost')"),
+        ("open_deal_value", f"COALESCE(sum(amount) FILTER (WHERE {_OPEN}), 0)"),
+        parts=False,
     ),
     "delivery_health": Metric(
         (
@@ -79,7 +107,7 @@ METRICS = {
         ("jira",),
         "curated.v_delivery_health",
         snapshot=True,
-        snapshot_dimension="project",
+        snapshot_dimensions=("project",),
     ),
 }
 
@@ -117,6 +145,9 @@ class Compiled:
     # True when the SQL returns one more column after `columns`: the ID of the dimension value.
     # The first column then holds the name, and the ID is the key for filters and the drill-down.
     row_key: bool = False
+    # True when the SQL returns one more column after the row key: the position of the row. A
+    # result without a sort keeps that order (the stages of a pipeline, not their alphabet).
+    ranked: bool = False
 
 
 def _ids(name: str, value: Any) -> list[str]:
@@ -207,11 +238,12 @@ def _compile_snapshot(
     if query.filters or query.time_range:
         raise CompileError(f"metric {query.metric} takes no filter or time_range")
     if len(query.dimensions) > 1 or (
-        query.dimensions and query.dimensions[0] != metric.snapshot_dimension
+        query.dimensions and query.dimensions[0] not in metric.snapshot_dimensions
     ):
-        allowed = metric.snapshot_dimension or "no dimension"
+        allowed = " or ".join(metric.snapshot_dimensions) or "no dimension"
         raise CompileError(f"metric {query.metric} takes {allowed} only")
-    dimension = metric.snapshot_dimension if query.dimensions else None
+    dimension = query.dimensions[0] if query.dimensions else None
+    ranked = dimension in metric.ranked
     notes = [
         f"filter_not_applicable:{n}"
         for n, on in (("date", g.date_from or g.date_to), ("client", g.client_ids))
@@ -222,13 +254,27 @@ def _compile_snapshot(
     tail = ""
     if dimension is not None:
         # The name first and the ID last, as the row key (the same shape as the hours metrics).
-        name = f"COALESCE(max({dimension}_name), CAST({dimension}_id AS text))"
+        # A deal without a stage or an owner has no ID: it shows as "No stage" or "No person".
+        name = f"COALESCE(max({dimension}_name), CAST({dimension}_id AS text), 'No {dimension}')"
         select = f"{name} AS {dimension}, {select}, {dimension}_id"
-        tail = f" GROUP BY {dimension}_id ORDER BY 1, {dimension}_id"
+        order = "1"
+        if ranked:
+            select += f", min({dimension}_position) AS position"
+            order = f"min({dimension}_position), 1"
+        tail = f" GROUP BY {dimension}_id ORDER BY {order}, {dimension}_id"
         columns.insert(0, {"name": dimension, "type": "string"})
-    sql = f"SELECT {select} FROM {metric.view} WHERE tenant_id = :tenant_id{tail}"  # noqa: S608
+    where = "tenant_id = :tenant_id" + (f" AND {metric.where}" if metric.where else "")
+    sql = f"SELECT {select} FROM {metric.view} WHERE {where}{tail}"  # noqa: S608
     params = {"tenant_id": tenant_id}
-    return Compiled(str(query.metric), sql, params, columns, notes, row_key=dimension is not None)
+    return Compiled(
+        str(query.metric),
+        sql,
+        params,
+        columns,
+        notes,
+        row_key=dimension is not None,
+        ranked=ranked,
+    )
 
 
 def _compile_dataset(

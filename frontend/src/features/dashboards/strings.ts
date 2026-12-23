@@ -63,7 +63,7 @@ export const catalogStrings = {
   back: 'Back to ready widgets',
   groupByLabel: 'Group by',
   groupByNone: 'No grouping',
-  dimensions: { team: 'Team', person: 'Person', project: 'Project' } as Record<string, string>,
+  dimensions: { team: 'Team', person: 'Person', project: 'Project', stage: 'Stage' } as Record<string, string>,
 };
 
 // Rename, delete and remove actions of a dashboard of the user.

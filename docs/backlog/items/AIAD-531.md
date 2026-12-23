@@ -3,14 +3,15 @@ key: AIAD-531
 type: task
 title: Show open deals, open deal value and deals per stage and owner as
   dashboard widgets
-status: backlog
+status: done
 parent: AIAD-18
 labels:
   - backend
   - frontend
   - data
-  - risk:medium
+  - risk:high
 estimate: M
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/454
 ---
 ## Goal
 Management sees the HubSpot pipeline in dashboard widgets: the number of open deals, the open deal value, the open deals and their value for each stage, and the deals for each owner. Today the only HubSpot figure is the number of all deals.
@@ -34,3 +35,6 @@ Management sees the HubSpot pipeline in dashboard widgets: the number of open de
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
+- 2026-12-23 (main-session): in_progress -> in_review
+- 2026-12-23 (main-session): in_review -> done

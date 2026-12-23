@@ -167,7 +167,7 @@ describe('donut chart', () => {
     const html = option.tooltip.formatter({ name: '<b>Lead</b>', seriesName: '', value: 40, color: '#000' });
     expect(html).toContain('&lt;b&gt;Lead&lt;/b&gt;');
     // The row of the tooltip names the measure: the heading of the value column.
-    expect(html).toContain('<span>open_deals</span>');
+    expect(html).toContain('<span>Open deals</span>');
     expect(html).toContain('<span>Share of total</span><span class="chart-tooltip-value">40%</span>');
   });
 

@@ -65,25 +65,35 @@ _ISSUE = Detail(
     base_where="resolved_at IS NULL",
     dimension_where={"project": "project_id = ANY(CAST(:ids AS uuid[]))"},
 )
+# A deal shows names (stage, owner, company). Its one ID is the client of the company, for the
+# Client 360 link.
 _DEAL = Detail(
-    "curated.v_drill_deal",
+    "curated.v_deal",
     (
-        ("deal_id", "uuid"),
         ("deal_name", "string"),
-        ("stage", "string"),
+        ("stage_name", "string"),
         ("status", "string"),
         ("amount", "number"),
-        ("currency", "string"),
         ("close_date", "date"),
+        ("owner_name", "string"),
+        ("company_name", "string"),
         ("client_id", "uuid"),
     ),
     "close_date DESC NULLS LAST, deal_id",
+    dimension_where={
+        "stage": "stage_id = ANY(CAST(:ids AS uuid[]))",
+        "person": "person_id = ANY(CAST(:ids AS uuid[]))",
+    },
 )
+_OPEN_DEAL = replace(_DEAL, base_where="status = 'open'")
 DETAILS = {
     "hours": _TIME_ENTRY,
     # The ratio counts billable hours, so its records also say which entry is billable.
     "billable_ratio": replace(_TIME_ENTRY, columns=(*_TIME_ENTRY_COLUMNS, ("billable", "boolean"))),
     "pipeline": _DEAL,
+    "open_deals": _OPEN_DEAL,
+    "open_deal_value": _OPEN_DEAL,
+    "deals_by_status": _DEAL,
     "delivery_health": _ISSUE,
 }
 

@@ -40,6 +40,28 @@ DEFINITIONS = (
         "The number of all HubSpot deals, in every stage.",
     ),
     Definition(
+        "open_deals",
+        "Open deals",
+        "hubspot",
+        "The number of HubSpot deals that are not closed. HubSpot decides when a deal is closed:"
+        " its stage is a won stage or a lost stage. A chart shows the stages in the order of"
+        " the pipeline.",
+    ),
+    Definition(
+        "open_deal_value",
+        "Open deal value",
+        "hubspot",
+        "The sum of the amounts of all open HubSpot deals. A deal without an amount adds"
+        " nothing. Amounts in different currencies are added as they are.",
+    ),
+    Definition(
+        "deals_by_status",
+        "Deals by status",
+        "hubspot",
+        "Four figures for each deal owner or stage: the open deals, the won deals, the lost"
+        " deals, and the sum of the amounts of the open deals.",
+    ),
+    Definition(
         "delivery_health",
         "Delivery health",
         "jira",

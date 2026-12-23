@@ -62,7 +62,7 @@ Migration 0001 creates the schemas. Role `aiad_owner` owns them.
 
 - A company goes to `core.company` with its name. A company without a name uses its domain. A company without both is skipped. The mapping never changes `client_id`.
 - A deal goes to `core.deal`: name, pipeline, stage, amount, close date (the UTC day), owner and status. The status is `won`, `lost` or `open`. It comes from the HubSpot properties `hs_is_closed` and `hs_is_closed_won`, which HubSpot calculates for every pipeline. A deal without a name gets the name "Unnamed deal", so it still counts. `currency` keeps its default, `EUR`: the sync does not read a currency.
-- An owner becomes a `core.person` with a `hubspot` row in `core.person_identity`. The `people.match` job then joins it to the person of another source with the same email. An owner whose person has an identity of another source (MOCO, Jira, Entra ID) changes only the email of its own identity. A person that only HubSpot knows follows HubSpot: the mapper updates its email, and its name when HubSpot sends one. A new owner without a name gets the name "HubSpot owner" and its HubSpot ID, never its email. A new owner without a name and without an email is skipped.
+- An owner becomes a `core.person` with a `hubspot` row in `core.person_identity`. The `people.match` job then joins it to the person of another source with the same email. An owner whose person has another identity changes only the email of its own identity. Another identity is an identity of another source (MOCO, Jira, Entra ID), or a second HubSpot owner with the same email. A person that only one HubSpot owner stands for follows HubSpot: the mapper updates its email, and its name when HubSpot sends one. A new owner without a name gets the name "HubSpot owner" and its HubSpot ID, never its email. A new owner without a name and without an email is skipped.
 - At the end of each run, `link_deal_companies` sets `company_id` of every deal from the stored `deal_company` records. A deal with more than one company uses the company with the lowest ID. A link that left `raw.record` leaves the deal at the next run end. An hourly sync does not remove a stored link: the nightly reconcile does. So when a deal moves to another company in HubSpot, the deal can show the old company for up to one day.
 - At the end of each run, `label_deal_stages` sets `stage_label` and `stage_position` of every deal from the stored `pipeline_stage` records (migration 0066, AIAD-530). The position is the display order of the pipeline times 1000, plus the display order of the stage, so the stages of one pipeline stay together. The sync stores a display order from 0 to 999 only; another value counts as 0. When the HubSpot account has more than one pipeline, the stage name starts with the pipeline name, for example "Sales: Proposal". A deal whose stage is not stored, or is stored without a name, has no stage name; a screen then shows the stage ID.
 - The reconcile job removes a deleted company and a deleted deal from `core`. It removes the identity of a deleted owner, and the person when no identity is left.
@@ -124,7 +124,8 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_billable_ratio` | View | Billable ratio. | 0014 |
 | `curated.v_hours_daily` | View | Hours per day and per person, team, client or project, with the name of each value. The widget queries read this view. | 0059 |
 | `curated.v_budget_burn` | View | Budget burn per project. | 0014 |
-| `curated.v_pipeline` | View | Pipeline (deals). | 0023 |
+| `curated.v_pipeline` | View | Pipeline (deals). No application code reads it since AIAD-531. | 0023 |
+| `curated.v_deal` | View | One row per HubSpot deal: name, status (`open`, `won`, `lost`), amount, close date, stage name and stage position, owner name, company name and client ID. The deal metrics of the widget queries and their drill-down read this view. | 0067 |
 | `curated.v_delivery_health` | View | Delivery health per project, with the name of the project. | 0023, 0060 |
 | `curated.v_entity_name` | View | Person name and ID, read by `resolve_entity`. | 0031, 0036 |
 | `curated.v_knowledge_chunk` | View | Chunks, read by `search_knowledge`. | 0022 |
@@ -135,7 +136,7 @@ The application never calls the library `setup()`. The tables come from migratio
 | `curated.v_client_360_teamos` | View | TeamOS project details of a client. | 0032, 0039, 0043 to 0045 |
 | `curated.v_drill_time_entry` | View | Records behind a widget value, with the names of the person, the teams and the project. | 0050, 0059 |
 | `curated.v_drill_issue` | View | Records behind a widget value. | 0050 |
-| `curated.v_drill_deal` | View | Records behind a widget value. | 0050 |
+| `curated.v_drill_deal` | View | Records behind a widget value. No application code reads it since AIAD-531: the drill-down of a deal metric reads `curated.v_deal`. | 0050 |
 | `curated.v_dataset` | View | Dataset name, upload date, mapping and row count. | 0053 |
 | `curated.v_dataset_rows` | View | Uploaded rows. `run_curated_sql` refuses this view. | 0053 |
 | `curated.v_project_risk` | View | Overdue and sprint-completion flags per project. | 0057 (AIAD-227) |

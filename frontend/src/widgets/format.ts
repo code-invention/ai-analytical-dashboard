@@ -4,9 +4,18 @@ import type { Cell } from './types';
 const RATIO_COLUMNS = new Set(['overdue_share', 'sprint_completion', 'billable_ratio']);
 // Columns of the query API that count something: they get thousands separators. A column of an uploaded
 // file keeps its digits as they are, because a number there can be a year or a code.
-const COUNT_COLUMNS = new Set(['hours', 'deals', 'open_bugs', 'amount']);
+const COUNT_COLUMNS = new Set([
+  'hours',
+  'deals',
+  'open_deals',
+  'won_deals',
+  'lost_deals',
+  'open_deal_value',
+  'open_bugs',
+  'amount',
+]);
 // Dimensions that name a person, a team, a project or a client: the name gets its initials next to it.
-const NAMED_COLUMNS = new Set(['person', 'team', 'project', 'client', 'person_name', 'project_name']);
+const NAMED_COLUMNS = new Set(['person', 'team', 'project', 'client', 'person_name', 'project_name', 'owner_name']);
 
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });

@@ -21,7 +21,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import structlog
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -160,18 +160,20 @@ async def _refresh_person(
     session: AsyncSession,
     tenant_id: str,
     person_id: uuid.UUID,
+    source_id: str,
     name: str | None,
     email: str | None,
 ) -> None:
-    """Keep a person that only HubSpot knows up to date: the email, and the name when HubSpot
-    sends one (it replaces the placeholder of an owner that had no name). A person with an
-    identity of another source keeps both (REQ-018)."""
+    """Keep a person that only this owner stands for up to date: the email, and the name when
+    HubSpot sends one (it replaces the placeholder of an owner that had no name). A person with
+    another identity keeps both (REQ-018): an identity of another source, or a second HubSpot
+    owner that the people matching merged by email, whose name would else change run by run."""
     other = await session.execute(
         select(PersonIdentity.person_id)
         .where(
             PersonIdentity.tenant_id == tenant_id,
             PersonIdentity.person_id == person_id,
-            PersonIdentity.source != SOURCE,
+            or_(PersonIdentity.source != SOURCE, PersonIdentity.external_id != source_id),
         )
         .limit(1)
     )
@@ -201,7 +203,7 @@ async def _upsert_owner(
             )
             .values(email=email)
         )
-        await _refresh_person(session, tenant_id, person_id, name, email)
+        await _refresh_person(session, tenant_id, person_id, source_id, name, email)
         return True
     if name is None and email is None:
         return False
