@@ -2,7 +2,7 @@
 key: AIAD-533
 type: task
 title: Show open, completed and overdue Asana tasks per project as dashboard widgets
-status: backlog
+status: in_progress
 parent: AIAD-488
 labels:
   - backend
@@ -31,3 +31,4 @@ Management sees the Asana work in dashboard widgets: for each Asana project the 
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-23 (main-session): backlog -> in_progress
