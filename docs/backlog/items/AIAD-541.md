@@ -3,7 +3,7 @@ key: AIAD-541
 type: bug
 title: "Browser tests: the contrast scan can run while a button colour still
   fades, so the frontend job fails at random"
-status: backlog
+status: in_progress
 parent: AIAD-187
 labels:
   - frontend
@@ -35,3 +35,4 @@ Severity: minor
 
 ## Log
 - 2026-12-24 (main-session): created
+- 2026-12-24 (main-session): backlog -> in_progress
