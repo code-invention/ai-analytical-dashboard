@@ -3,12 +3,13 @@ key: AIAD-528
 type: bug
 title: "Asana card: the sign-in gets token advice on access_rejected, and
   architecture 5.3 still names the smallest access-test read"
-status: in_progress
+status: in_review
 parent: AIAD-489
 labels:
   - backend
   - risk:low
 estimate: XS
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/468
 ---
 Environment: dev; found in the review of PR #451 (AIAD-527), 2026-12-23.
 
@@ -35,3 +36,4 @@ Severity: minor
 - 2026-12-23 (main-session): created
 - 2026-12-24 (main-session): AIAD-539 corrected the access-test line of architecture 5.3 (the test reads with the opt_fields of the sync, and the task read is the task request of the first import). The message for a sign-in connection stays open here.
 - 2026-12-24 (main-session): backlog -> in_progress
+- 2026-12-24 (main-session): in_progress -> in_review
