@@ -74,8 +74,8 @@ def test_req098_describe_lists_project_and_task_with_the_allow_list() -> None:
     assert description.entities == {
         "project": {"name", "archived", "start_on", "due_on", "created_at", "modified_at"},
         "task": {
-            "project_gids", "assignee_gid", "resource_subtype", "completed", "completed_at",
-            "created_at", "modified_at", "due_on",
+            "project_gids", "resource_subtype", "completed", "completed_at", "created_at",
+            "modified_at", "due_on",
         },
     }  # fmt: skip
 
@@ -85,11 +85,11 @@ def test_req077_task_mapping_keeps_the_allow_list_and_the_selected_projects_only
     fields = mapping.map_task(TASK, {SELECTED})
     assert set(fields) == mapping.TASK_FIELDS
     assert fields["project_gids"] == [SELECTED]
-    assert fields["assignee_gid"] == "7001"
     dumped = repr(fields)
+    # AIAD-540: the assignee is not kept, also when Asana sends one.
     for never in (
         "SYN-TASK-NAME", "SYN-NOTES", "SYN-PERSON", "example.test", "SYN-CUSTOM", OTHER,
-        "SYN-SECTION", "SYN-OTHER-PROJECT",
+        "SYN-SECTION", "SYN-OTHER-PROJECT", "7001", "assignee",
     ):  # fmt: skip
         assert never not in dumped
 
@@ -105,6 +105,21 @@ def test_req098_task_projects_come_from_the_projects_field_not_from_memberships(
     assert mapping.map_task(twice, {SELECTED})["project_gids"] == [SELECTED]
 
 
+@pytest.mark.req("REQ-098")
+def test_req098_the_task_request_names_no_field_of_a_user() -> None:
+    # AIAD-540: Asana refuses `assignee.gid` with a 403 without the scope `users:read`, and
+    # the sign-in asks for no user scope. Every field of a user is behind that scope.
+    for field in mapping.TASK_OPT_FIELDS + mapping.PROJECT_OPT_FIELDS:
+        assert field.split(".")[0] not in (
+            "assignee", "assignee_section", "completed_by", "created_by", "followers",
+            "owner", "members", "hearts", "likes",
+        )  # fmt: skip
+    assert mapping.TASK_OPT_FIELDS == (
+        "gid", "resource_subtype", "completed", "completed_at", "created_at", "modified_at",
+        "due_on", "projects.gid",
+    )  # fmt: skip
+
+
 @pytest.mark.req("REQ-077")
 def test_req077_project_mapping_drops_notes_and_members() -> None:
     raw = {"gid": "1", "name": "Syn", "archived": False, "notes": "SYN-NOTES", "members": [1]}
@@ -117,8 +132,7 @@ def test_req077_project_mapping_drops_notes_and_members() -> None:
 def test_req077_the_opt_fields_name_no_field_outside_the_allow_list() -> None:
     wanted = " ".join((*mapping.TASK_OPT_FIELDS, *mapping.PROJECT_OPT_FIELDS))
     for banned in (
-        "notes", "custom_fields", "assignee.name", "assignee.email", "name,", "memberships",
-        "section",
+        "notes", "custom_fields", "assignee", "name,", "memberships", "section",
     ):  # fmt: skip
         assert banned not in f"{wanted},"
 

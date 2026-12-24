@@ -83,7 +83,7 @@ The Asana connector reads two entities (architecture, section 5.3). Each request
 | Entity | Stored fields | Goes to |
 | --- | --- | --- |
 | `project` | ID, name, archived flag, start date, due date, created and modified time | `raw.record` and `core.project` (`source = 'asana'`) |
-| `task` | ID, the IDs of its selected projects, the section name in each of them, assignee ID, subtype, completed flag, completed time, created and modified time, due date | `raw.record`, and `core.work_item` with one row in `core.work_item_project` for each selected project (subtype, completed flag and time, created time and due date only; AIAD-532) |
+| `task` | ID, the IDs of its selected projects, subtype, completed flag, completed time, created and modified time, due date (no section name since AIAD-527, no assignee since AIAD-540) | `raw.record`, and `core.work_item` with one row in `core.work_item_project` for each selected project (subtype, completed flag and time, created time and due date only; AIAD-532) |
 
 Rules:
 
