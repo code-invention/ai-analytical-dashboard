@@ -292,7 +292,7 @@ Asana has these ready widgets:
 - **Open tasks per project**: one bar for each Asana project.
 - **Tasks per project**: a table with one row for each Asana project. It shows the open tasks, the overdue tasks and the completed tasks.
 
-The Asana widgets show counts only. AIAD does not store the name of a task or the name of its assignee.
+The Asana widgets show counts only. AIAD does not store the name of a task, and it does not read the assignee of a task.
 A task that is in two projects counts in each project, and one time in the total.
 
 The group **Across apps** has one ready widget:
@@ -443,7 +443,7 @@ Below the top card, the page shows these parts:
 - **Asana tasks**: the Asana projects that link to a project of the client, with the columns **Project**, **Open tasks**, **Overdue** and **Completed**.
   A task that is in two linked Asana projects shows in the row of each project. The figure **Open tasks** in the header counts it once, so the header can show a lower number than the sum of the rows.
   This part shows when the tenant uses Asana.
-  It shows counts only. AIAD does not store the name of a task or the name of its assignee.
+  It shows counts only. AIAD does not store the name of a task, and it does not read the assignee of a task.
   A task of two linked Asana projects counts in each project.
 
 If a source has no link, the page shows **No linked record**.
