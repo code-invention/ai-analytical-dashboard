@@ -27,7 +27,12 @@ export async function saveScreens(page: Page, name: string) {
 }
 
 // REQ-076: no serious or critical axe violation on the page as rendered.
+// The scan starts when no CSS transition runs. In a colour fade the contrast is low for a moment that no
+// user reads, and a scan in that moment failed at random (AIAD-541).
 export async function checkAxe(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => a instanceof CSSTransition).length))
+    .toBe(0);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
