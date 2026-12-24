@@ -1,4 +1,4 @@
-const sourceNames: Record<string, string> = { moco: 'MOCO', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana', teamos: 'Notion', notion: 'Notion' };
+const sourceNames: Record<string, string> = { moco: 'MOCO', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana', teamos: 'Notion', notion: 'Notion', apps: 'MOCO, Jira, Asana' };
 
 export const metricCatalogStrings = {
   count: (total: number) => `${total} ${total === 1 ? 'metric' : 'metrics'}`,

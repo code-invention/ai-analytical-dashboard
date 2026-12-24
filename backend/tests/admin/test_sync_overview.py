@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from admin.credentials_helper import seed_moco
+from admin.credentials_helper import seed_credentials, seed_moco
 from admin.test_credentials import A, B, _app, _client
 from aiad.admin.access_messages import GENERAL_FAILURE, run_failure
 from aiad.sync.queue import enqueue
@@ -65,7 +65,7 @@ def _record(url: str, tenant: str, entity: str, n: int, source: str = "moco") ->
 @pytest.fixture(autouse=True)
 def _clean(migrated_url: str) -> Iterator[None]:
     yield
-    _exec(migrated_url, "DELETE FROM app.sync_run WHERE source IN ('moco', 'notion')")
+    _exec(migrated_url, "DELETE FROM app.sync_run WHERE source IN ('moco', 'notion', 'asana')")
     _exec(migrated_url, "DELETE FROM raw.record WHERE source IN ('moco', 'notion', 'asana')")
 
 
@@ -181,6 +181,87 @@ async def test_req088_a_failed_first_import_keeps_its_cause_after_a_later_reconc
     assert first["state"] == "failed"
     assert first["message"] == run_failure("moco", "SourceAccessRejected")[1]
     assert "SourceAccessRejected" not in str(card)
+
+
+SIGN_IN_REFUSED = (
+    '{} refused a request of AIAD. Open "Manage" and select "Test again" to see the cause.'
+)
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-099")
+async def test_req088_a_sign_in_source_gets_no_token_advice_for_a_refused_request(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # AIAD-528: a sign-in has no token to copy. The card, the first import and the run list
+    # send the Admin to the access test, which names what the source refuses (AIAD-539).
+    copy_advice = "Asana did not accept the token. Copy the whole token again from Asana."
+    sign_in = SIGN_IN_REFUSED.format("Asana")
+    _run(migrated_url, A, "backfill", "failed", 0, "SourceAccessRejected", source="asana")
+    async with _client(_app(app_engine, A)) as client:
+        await seed_credentials(app_engine, A, "asana", {"secret": "synthetic-token-0528"})
+        with_key = await _card(client, "asana")
+        key_rows = (await client.get(RUNS, params={"source": "asana"})).json()
+        _exec(
+            migrated_url,
+            "UPDATE app.connector_credential SET kind = 'oauth' WHERE source = 'asana'",
+        )
+        card = await _card(client, "asana")
+        rows = (await client.get(RUNS, params={"source": "asana"})).json()
+        every = (await client.get(RUNS)).json()
+    assert with_key["lastRun"]["message"] == with_key["firstImport"]["message"] == copy_advice
+    assert key_rows[0]["message"] == copy_advice
+    assert card["status"] == "sync_failed"
+    assert card["lastRun"]["failureClass"] == "access_rejected"
+    assert card["lastRun"]["message"] == card["firstImport"]["message"] == sign_in
+    assert (rows[0]["failureClass"], rows[0]["message"]) == ("access_rejected", sign_in)
+    assert every[0]["message"] == sign_in
+
+
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-096")
+async def test_req088_a_refused_notion_sign_in_gets_the_sentence_under_both_source_names(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # Notion is `notion` in the stored rows and `teamos` in the API. The kind of the stored
+    # access must reach the sentence through both names.
+    sign_in = SIGN_IN_REFUSED.format("Notion")
+    _run(migrated_url, A, "backfill", "failed", 0, "SourceAccessRejected", source="notion")
+    async with _client(_app(app_engine, A)) as client:
+        await seed_credentials(app_engine, A, "notion", {"secret": "synthetic-token-0528"})
+        _exec(
+            migrated_url,
+            "UPDATE app.connector_credential SET kind = 'oauth' WHERE source = 'notion'",
+        )
+        card = await _card(client, "teamos")
+        rows = (await client.get(RUNS, params={"source": "teamos"})).json()
+    assert card["lastRun"]["message"] == card["firstImport"]["message"] == sign_in
+    assert (rows[0]["source"], rows[0]["message"]) == ("teamos", sign_in)
+
+
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-099")
+@pytest.mark.parametrize(
+    ("source", "name"),
+    [("asana", "Asana"), ("teamos", "Notion"), ("jira", "Jira"), ("hubspot", "HubSpot")],
+)
+def test_req088_the_sentence_of_a_refused_sign_in_names_the_source_and_no_token(
+    source: str, name: str
+) -> None:
+    failure = run_failure(source, "SourceAccessRejected", signed_in=True)
+    assert failure == ("access_rejected", SIGN_IN_REFUSED.format(name))
+    assert "token" not in failure[1]
+    assert "key" not in failure[1]
+
+
+@pytest.mark.req("REQ-088")
+@pytest.mark.parametrize(
+    "error", ["RateLimitedError", "SourceAccessEnded", "MassDeleteStopped", "ValueError", None]
+)
+def test_req088_a_sign_in_changes_no_other_failure_sentence(error: str | None) -> None:
+    assert run_failure("asana", error, signed_in=True) == run_failure("asana", error)
 
 
 @pytest.mark.integration

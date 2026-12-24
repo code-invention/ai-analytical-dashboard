@@ -64,6 +64,8 @@ class Metric:
     total: str = "project"
     # False: a dashboard shows the metric, and the chat tools do not read it.
     chat: bool = True
+    # A snapshot metric that has no total: a query must group by its dimension.
+    grouped_only: bool = False
 
 
 _OPEN = "status = 'open'"
@@ -148,6 +150,23 @@ METRICS = {
         ("open_tasks", f"{_TASKS} FILTER (WHERE NOT completed)"),
         ("overdue_tasks", f"{_TASKS} FILTER (WHERE is_overdue)"),
         ("completed_tasks", f"{_TASKS} FILTER (WHERE completed)"),
+    ),
+    # The apps join at the AIAD project (migration 0073): one row per AIAD project, with the
+    # sums of its linked MOCO, Jira and Asana projects. A figure is NULL without a link to that
+    # app. A source project can link to two AIAD projects, so the rows have no total.
+    "project_overview": Metric(
+        (
+            ("hours_30d", "sum(hours_30d)"),
+            ("open_issues", "sum(open_issues)"),
+            ("overdue_issues", "sum(overdue_issues)"),
+            ("open_tasks", "sum(open_tasks)"),
+            ("overdue_tasks", "sum(overdue_tasks)"),
+        ),
+        ("moco", "jira", "asana"),
+        "curated.v_project_360",
+        snapshot=True,
+        snapshot_dimensions=("project",),
+        grouped_only=True,
     ),
     "delivery_health": Metric(
         (
@@ -299,6 +318,9 @@ def _compile_snapshot(
     ):
         allowed = " or ".join(metric.snapshot_dimensions) or "no dimension"
         raise CompileError(f"metric {query.metric} takes {allowed} only")
+    if metric.grouped_only and not query.dimensions:
+        needed = " or ".join(metric.snapshot_dimensions)
+        raise CompileError(f"metric {query.metric} needs the dimension {needed}")
     dimension = query.dimensions[0] if query.dimensions else None
     ranked = dimension in metric.ranked
     notes = [

@@ -147,6 +147,31 @@ it('[REQ-033] the ready widgets of Notion, Jira, HubSpot and Asana show only wit
   expect(screen.queryByRole('region', { name: 'Notion' })).toBeNull();
 });
 
+it('[REQ-033] the widget that joins apps is in its own group and saves the project metric', async () => {
+  open();
+  const joined = await screen.findByRole('region', { name: 'Across apps' });
+  expect(within(joined).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Projects across appsTableAdd']);
+  await userEvent.click(within(joined).getByRole('button', { name: 'Add Projects across apps' }));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0]).toMatchObject({
+    type: 'table',
+    query: { metric: 'project_overview', dimensions: ['project'] },
+    layout: { w: 12, h: 5 },
+  });
+});
+
+it('[REQ-033] the widget that joins apps shows with Jira or Asana, and not with MOCO alone', async () => {
+  connectors = ['moco', 'asana'];
+  const first = open();
+  expect(await screen.findByRole('region', { name: 'Across apps' })).toBeInTheDocument();
+  first.view.unmount();
+
+  connectors = ['moco', 'hubspot'];
+  open();
+  await screen.findByRole('region', { name: 'HubSpot' });
+  expect(screen.queryByRole('region', { name: 'Across apps' })).not.toBeInTheDocument();
+});
+
 it('[REQ-033] a ready Notion widget saves the project metric and its grouping', async () => {
   open();
   await userEvent.click(await screen.findByRole('button', { name: 'Add Notion projects per status' }));

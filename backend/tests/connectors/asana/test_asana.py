@@ -1,6 +1,7 @@
 """Asana connector tests on synthetic payloads; the recorder fails on any write call."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -73,8 +74,8 @@ def test_req098_describe_lists_project_and_task_with_the_allow_list() -> None:
     assert description.entities == {
         "project": {"name", "archived", "start_on", "due_on", "created_at", "modified_at"},
         "task": {
-            "project_gids", "assignee_gid", "resource_subtype", "completed", "completed_at",
-            "created_at", "modified_at", "due_on",
+            "project_gids", "resource_subtype", "completed", "completed_at", "created_at",
+            "modified_at", "due_on",
         },
     }  # fmt: skip
 
@@ -84,11 +85,11 @@ def test_req077_task_mapping_keeps_the_allow_list_and_the_selected_projects_only
     fields = mapping.map_task(TASK, {SELECTED})
     assert set(fields) == mapping.TASK_FIELDS
     assert fields["project_gids"] == [SELECTED]
-    assert fields["assignee_gid"] == "7001"
     dumped = repr(fields)
+    # AIAD-540: the assignee is not kept, also when Asana sends one.
     for never in (
         "SYN-TASK-NAME", "SYN-NOTES", "SYN-PERSON", "example.test", "SYN-CUSTOM", OTHER,
-        "SYN-SECTION", "SYN-OTHER-PROJECT",
+        "SYN-SECTION", "SYN-OTHER-PROJECT", "7001", "assignee",
     ):  # fmt: skip
         assert never not in dumped
 
@@ -104,6 +105,21 @@ def test_req098_task_projects_come_from_the_projects_field_not_from_memberships(
     assert mapping.map_task(twice, {SELECTED})["project_gids"] == [SELECTED]
 
 
+@pytest.mark.req("REQ-098")
+def test_req098_the_task_request_names_no_field_of_a_user() -> None:
+    # AIAD-540: Asana refuses `assignee.gid` with a 403 without the scope `users:read`, and
+    # the sign-in asks for no user scope. Every field of a user is behind that scope.
+    for field in mapping.TASK_OPT_FIELDS + mapping.PROJECT_OPT_FIELDS:
+        assert field.split(".")[0] not in (
+            "assignee", "assignee_section", "completed_by", "created_by", "followers",
+            "owner", "members", "hearts", "likes",
+        )  # fmt: skip
+    assert mapping.TASK_OPT_FIELDS == (
+        "gid", "resource_subtype", "completed", "completed_at", "created_at", "modified_at",
+        "due_on", "projects.gid",
+    )  # fmt: skip
+
+
 @pytest.mark.req("REQ-077")
 def test_req077_project_mapping_drops_notes_and_members() -> None:
     raw = {"gid": "1", "name": "Syn", "archived": False, "notes": "SYN-NOTES", "members": [1]}
@@ -116,8 +132,7 @@ def test_req077_project_mapping_drops_notes_and_members() -> None:
 def test_req077_the_opt_fields_name_no_field_outside_the_allow_list() -> None:
     wanted = " ".join((*mapping.TASK_OPT_FIELDS, *mapping.PROJECT_OPT_FIELDS))
     for banned in (
-        "notes", "custom_fields", "assignee.name", "assignee.email", "name,", "memberships",
-        "section",
+        "notes", "custom_fields", "assignee", "name,", "memberships", "section",
     ):  # fmt: skip
         assert banned not in f"{wanted},"
 
@@ -181,6 +196,65 @@ async def test_req090_missing_task_permission_names_tasks() -> None:
         "tasks",
         ("projects",),
     )
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.req("REQ-098")
+async def test_req090_a_refused_task_read_names_the_permission_that_asana_asks_for() -> None:
+    # AIAD-539: the form of Asana's answer for a missing scope, with a synthetic help address.
+    refusal = {
+        "errors": [
+            {
+                "message": "The following scopes must be present to fulfill this request: "
+                "users:read",
+                "help": "https://asana.test/help/SYN-HELP-539",
+            }
+        ]
+    }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/1.0/tasks":
+            return httpx.Response(403, json=refusal)
+        return _respond()(request)
+
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        router.route().mock(side_effect=respond)
+        check = await _connector(projects=[SELECTED]).check_access()
+    assert check == AccessCheck(
+        False, "permission_missing", "tasks", ("projects",), ("users:read",)
+    )
+    message = message_for("asana", check)
+    assert message == (
+        "The token works, but it cannot read tasks. "
+        "Asana asks for the permission users:read. Contact IT Operations."
+    )
+    assert "SYN-HELP" not in repr(check) + message
+
+
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-090")
+async def test_req098_the_test_sends_the_task_request_of_the_first_import() -> None:
+    # AIAD-539: a request that Asana refuses in the first import must fail the test also.
+    def respond(request: httpx.Request) -> httpx.Response:
+        one = request.url.path == f"/api/1.0/projects/{SELECTED}"
+        return httpx.Response(200, json={"data": {"gid": SELECTED} if one else [{"gid": "11"}]})
+
+    def task_request(recorder: CallRecorder) -> dict[str, str]:
+        (call,) = [c for c in recorder.calls if c.url.path == "/api/1.0/tasks"]
+        return dict(call.url.params)
+
+    now = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+    tested, imported = CallRecorder(respond), CallRecorder(respond)
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        tested.install(router)
+        check = await _connector(projects=[SELECTED], clock=lambda: now).check_access()
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        imported.install(router)
+        pages = [p async for p in _connector(projects=[SELECTED], clock=lambda: now).backfill(None)]
+    assert check.ok
+    assert len(pages) == 1
+    assert task_request(tested) == {**task_request(imported), "limit": "1"}
+    assert task_request(tested)["completed_since"] == "2024-12-24T10:00:00Z"
 
 
 @pytest.mark.req("REQ-090")

@@ -4,10 +4,14 @@ import type { WidgetSpec } from '@/generated/widget-spec';
 import { hiddenByConnector } from './connectorRule';
 
 export type CatalogSource = 'moco' | 'notion' | 'hubspot' | 'jira' | 'asana';
+// The groups of the ready widgets: one for each app, and one for the widgets that join apps.
+export type CatalogGroup = CatalogSource | 'joined';
 
 export interface CatalogItem {
   id: string;
-  source: CatalogSource;
+  source: CatalogGroup;
+  // The apps of a widget that joins apps. A widget of one app has its group as the source.
+  sources?: CatalogSource[];
   spec: WidgetSpec;
 }
 
@@ -71,9 +75,17 @@ export const CATALOG: CatalogItem[] = [
   { id: 'overdue-tasks', source: 'asana', spec: spec('kpi', 'Overdue tasks', 'overdue_tasks', null, 6, 2) },
   { id: 'open-tasks-project', source: 'asana', spec: spec('bar', 'Open tasks per project', 'open_tasks', 'project', 12, 5) },
   { id: 'tasks-project', source: 'asana', spec: spec('table', 'Tasks per project', 'task_status', 'project', 12, 5) },
+  // One row for each AIAD project, with the figures of its linked MOCO, Jira and Asana projects.
+  {
+    id: 'projects-across-apps',
+    source: 'joined',
+    sources: ['moco', 'jira', 'asana'],
+    spec: spec('table', 'Projects across apps', 'project_overview', 'project', 12, 5),
+  },
 ];
 
 export const CATALOG_SOURCES: CatalogSource[] = ['moco', 'notion', 'hubspot', 'jira', 'asana'];
+export const CATALOG_GROUPS: CatalogGroup[] = [...CATALOG_SOURCES, 'joined'];
 
 // The Data sources page and its logos name the Notion source "teamos"; the sync names it "notion".
 export const logoSource = (source: CatalogSource): SourceId => (source === 'notion' ? 'teamos' : source);
@@ -107,7 +119,7 @@ interface FreshnessResult {
 
 // The catalog follows the rule of the dashboard: no Notion, Jira, HubSpot or Asana widget without its connector.
 export function availableCatalog(freshness: FreshnessResult): CatalogItem[] {
-  return CATALOG.filter((item) => !hiddenByConnector({ sources: [item.source] }, freshness));
+  return CATALOG.filter((item) => !hiddenByConnector({ sources: item.sources ?? [item.source] }, freshness));
 }
 
 // True when the dashboard already shows the same figure in the same form.

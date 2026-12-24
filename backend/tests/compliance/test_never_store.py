@@ -86,7 +86,7 @@ ASANA_PROJECT, ASANA_OTHER_PROJECT = "515001", "515002"
 ASANA_VALUES = (
     "SYN-ASANA-TASK-NAME-515", "SYN-ASANA-NOTES-515", "SYN-ASANA-CUSTOM-515",
     "SYN-ASANA-PERSON-515", "asana.person@example.test", "SYN-ASANA-OTHER-SECTION-515",
-    "SYN-ASANA-SECTION-515", "SYN-ASANA-PROJECT-NAME-515",
+    "SYN-ASANA-SECTION-515", "SYN-ASANA-PROJECT-NAME-515", "SYN-ASANA-USER-ID-515",
 )  # fmt: skip
 NEVER_STORE = (
     *MOCO_NEVER_STORE, *JIRA_VALUES, *HUBSPOT_VALUES, *TEAMOS_VALUES, *ASANA_VALUES,
@@ -227,7 +227,8 @@ async def _hubspot_factory(setup: ConnectorSetup) -> AsyncIterator[Connector]:
 def _asana_respond(request: httpx.Request) -> httpx.Response:
     """A fake Asana that ignores `opt_fields` and returns every field, so the test proves the
     mapping of the connector and not only its request."""
-    person = {"gid": "515900", "name": ASANA_VALUES[3], "email": ASANA_VALUES[4]}
+    # The ID of a person is not digits here, so the scan can look for it (AIAD-540).
+    person = {"gid": ASANA_VALUES[8], "name": ASANA_VALUES[3], "email": ASANA_VALUES[4]}
     extra = {
         "notes": ASANA_VALUES[1],
         "html_notes": f"<body>{ASANA_VALUES[1]}</body>",

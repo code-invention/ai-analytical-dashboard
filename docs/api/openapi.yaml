@@ -216,7 +216,11 @@ paths:
         project are one row with the name "No project", each with a null key. The Notion
         projects without a client or without a status are the rows "No client" and "No status".
         A deal metric, a task metric and notion_projects show the state of now: a time range
-        returns 422. A task of two projects
+        returns 422. project_overview also shows the state of now. It has one row for each AIAD
+        project with a confirmed link to a MOCO, Jira or Asana project (hours_30d, open_issues,
+        overdue_issues, open_tasks, overdue_tasks; null without a link to that app). A figure
+        covers all linked projects of the app, and a task of two linked Asana projects counts
+        once. It needs the dimension project: a query without it returns 422. A task of two projects
         counts in each project, and once in a result without a dimension. The global date filter
         counts the selected days only. The ETag covers
         tenant, request, last sync time, aggregate refresh state and the date of today in
@@ -314,6 +318,8 @@ paths:
         the Asana tasks without a name and without a person (project_name, kind, due_date,
         is_overdue, completed, completed_at, created_at), one record for each project of a task;
         open_tasks returns the open tasks only and overdue_tasks the overdue tasks only.
+        project_overview returns one record for each linked app of the selected AIAD project
+        (source, source_project_names and the figures of that app); they sum to the row.
         absence_days returns one record for each person and day of absence (day, person_name,
         team_names). notion_projects returns the projects (project_name, status_name,
         client_name, start_date). An issue, a deal, a task and a Notion project carry client_id
@@ -2283,7 +2289,7 @@ components:
           description: Display name of the entity type that failed (permission_missing, not_a_database); otherwise null.
         message:
           type: string
-          description: Plain-language text from the reviewed list; never a secret, a source ID, a stack trace or only a status code.
+          description: Plain-language text from the reviewed list; never a secret, a source ID, a stack trace or only a status code. For a refused read, the text can name the permissions that the source lists in its answer (for example `users:read`).
         readable:
           type: array
           items: { type: string }
@@ -2511,7 +2517,11 @@ components:
       properties:
         key: { type: string, description: "The metric name of a widget query, for example hours" }
         title: { type: string }
-        source: { type: string, description: "The connector that the data comes from, for example moco" }
+        source:
+          type: string
+          description: >-
+            The connector that the data comes from, for example moco; `apps` for a metric that
+            joins MOCO, Jira and Asana (project_overview).
         definitionText: { type: string }
     GlobalFilters:
       type: object
@@ -2936,7 +2946,7 @@ components:
         endedAt: { type: [string, "null"], format: date-time }
         durationMs: { type: [integer, "null"] }
         failureClass: { type: [string, "null"], description: "Set on a failed run: rate_limited, access_rejected, access_ended (the Notion access ended and cannot be refreshed; ADR-009 item 5), cleanup_stopped or sync_failed. The card status stays sync_failed for each of them." }
-        message: { type: [string, "null"], description: "A fixed sentence; never an error text." }
+        message: { type: [string, "null"], description: "A fixed sentence; never an error text. For access_rejected the sentence depends on the kind of the stored access: an API key gets the advice to copy the key again, a sign-in (OAuth) gets the advice to select \"Test again\"." }
     SyncRun:
       allOf:
         - { $ref: "#/components/schemas/RunResult" }
