@@ -31,5 +31,6 @@ test('[REQ-076] the contrast scan waits until a colour fade has ended', async ({
 
 test('[REQ-076] the contrast scan still fails on a colour that the page keeps', async ({ page }) => {
   await page.setContent(page541('#c8c8c8'));
-  await expect(checkAxe(page)).rejects.toThrow();
+  // The error must be the contrast finding, not a time-out of the wait.
+  await expect(checkAxe(page)).rejects.toThrow(/color-contrast/);
 });
