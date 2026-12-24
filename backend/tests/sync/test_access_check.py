@@ -205,6 +205,23 @@ async def test_req090_a_refusal_without_a_permission_name_keeps_its_message(prob
     )
 
 
+@pytest.mark.req("REQ-077")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (" " * 1990 + "users:read", ("users:read",)),  # the name ends at the limit
+        (" " * 1990 + "users:reader", ()),  # a longer word that crosses the limit is no name
+        (" " * 1999 + "users:read", ("users:read",)),  # the name starts before the limit
+        (" " * 2000 + "users:read", ()),  # the name starts after the limit
+    ],
+)
+async def test_req077_a_word_at_the_search_limit_is_read_whole(
+    text: str, expected: tuple[str, ...]
+) -> None:
+    probe = _probe(lambda _: httpx.Response(403, text=text))
+    assert (await run_probes([("tasks", probe)])).scopes == expected
+
+
 @pytest.mark.req("REQ-090")
 async def test_req090_a_rejected_access_names_no_permission() -> None:
     check = await run_probes([("users", _refusal("tasks:read", status=401))])

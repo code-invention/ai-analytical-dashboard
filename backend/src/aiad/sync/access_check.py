@@ -36,7 +36,8 @@ FailureClass = Literal[
 # alone: a part of an address, of a path or of a longer word does not count.
 _SCOPE = re.compile(r"(?<![\w.:/-])[a-z][a-z_]{1,40}:(?:read|write|delete)(?!\.?[\w:/-])")
 MAX_SCOPES = 5
-_ANSWER_LIMIT = 2000  # characters of a refusal that are searched for permission names
+_ANSWER_LIMIT = 2000  # a permission name starts in the first characters of a refusal
+_MARGIN = 64  # more than one name and the characters that the pattern reads after it
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,9 @@ def _failed(
 
 def listed_scopes(response: httpx.Response) -> tuple[str, ...]:
     """The permission names in the answer of a refused read: each one once, five at most."""
-    names = _SCOPE.findall(response.text[:_ANSWER_LIMIT])
+    # The text is cut after the margin, so a word that crosses the limit is read whole.
+    text = response.text[: _ANSWER_LIMIT + _MARGIN]
+    names = [m.group() for m in _SCOPE.finditer(text) if m.start() < _ANSWER_LIMIT]
     return tuple(dict.fromkeys(names))[:MAX_SCOPES]
 
 
