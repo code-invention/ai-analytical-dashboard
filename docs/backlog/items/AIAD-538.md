@@ -3,13 +3,14 @@ key: AIAD-538
 type: task
 title: "Show the app name in the records of Projects across apps, and add the
   follow-up tests of PR #460"
-status: in_progress
+status: in_review
 parent: AIAD-42
 labels:
   - frontend
   - backend
   - risk:low
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/465
 ---
 ## Goal
 The records of the widget **Projects across apps** show the name of each app (MOCO, Jira, Asana), not its internal key. A table widget of an uploaded file keeps the text of a column `source` as it is. The task also adds the tests that the second review of PR #460 asked for.
@@ -30,3 +31,4 @@ The records of the widget **Projects across apps** show the name of each app (MO
 ## Log
 - 2026-12-23 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
+- 2026-12-24 (main-session): in_progress -> in_review
