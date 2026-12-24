@@ -7,7 +7,7 @@ status: in_review
 parent: AIAD-488
 labels:
   - backend
-  - risk:medium
+  - risk:high
 estimate: S
 pr: https://github.com/code-invention/ai-analytical-dashboard/pull/467
 ---
@@ -44,3 +44,4 @@ Severity: major
 - 2026-12-24 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
 - 2026-12-24 (main-session): in_progress -> in_review
+- 2026-12-24 (main-session): Review of PR 467: the risk is high, because the change is about personal data (the Asana user ID is no longer read, and a row leaves the PII inventory). Label changed from risk:medium to risk:high.
