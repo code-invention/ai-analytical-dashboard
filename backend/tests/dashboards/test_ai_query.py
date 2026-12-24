@@ -41,6 +41,10 @@ def test_req037_the_checks_of_the_chat_tool_hold_for_a_widget(sql: str, reason: 
         check(sql)
 
 
+# A first row with an empty cell. The name gives the list its type for the type checker.
+ROW_WITH_EMPTY_CELL: list[Any] = ["Won", 3, None]
+
+
 @pytest.mark.req("REQ-042")
 @pytest.mark.parametrize(
     ("kind", "columns", "first", "expected"),
@@ -50,7 +54,7 @@ def test_req037_the_checks_of_the_chat_tool_hold_for_a_widget(sql: str, reason: 
         ("kpi", ["stage", "deals"], ["Won", 3], KPI_SHAPE),
         ("kpi", ["stage"], ["Won"], KPI_SHAPE),
         ("kpi", ["flag"], [True], KPI_SHAPE),
-        ("bar", ["stage", "deals", "amount"], ["Won", 3, None], None),
+        ("bar", ["stage", "deals", "amount"], ROW_WITH_EMPTY_CELL, None),
         ("line", ["month", "deals"], [date(2026, 11, 1), 3], None),
         ("bar", ["deals"], [3], CHART_SHAPE),
         ("line", ["month", "stage"], ["2026-11", "Won"], CHART_SHAPE),
