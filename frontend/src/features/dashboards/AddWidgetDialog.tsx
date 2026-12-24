@@ -3,7 +3,6 @@ import { ArrowLeft, Check, CircleAlert, Plus, SlidersHorizontal } from 'lucide-r
 import { useFreshness } from '@/api/freshness';
 import { Button } from '@/components/ui/button';
 import { IconTile } from '@/components/ui/icon-tile';
-import { SourceLogo } from '@/features/data-sources/SourceLogo';
 import { WidgetTypeIcon } from '@/widgets/WidgetTypeIcon';
 import type { WidgetSpec } from '@/generated/widget-spec';
 import { dashboardStrings as s, metricLabel } from '@/strings';
@@ -11,13 +10,13 @@ import { DatasetSource, type WidgetSource } from '@/features/uploads/DatasetSour
 import { useAddWidget, useDashboard } from './api';
 import {
   availableCatalog,
-  CATALOG_SOURCES,
-  logoSource,
+  CATALOG_GROUPS,
   sameWidget,
   WIDGET_METRICS,
   type CatalogItem,
 } from './catalog';
 import { cn } from '@/lib/utils';
+import { CatalogGroupLogo } from './CatalogGroupLogo';
 import { Dialog, dialogFooter } from './Dialog';
 import { catalogStrings as cs } from './strings';
 
@@ -76,13 +75,13 @@ function ReadyWidgets({ dashboardId, onClose, onSwitch, returned }: ViewProps & 
   return (
     <div className="space-y-5">
       <p className="text-body text-text-secondary">{cs.intro}</p>
-      {CATALOG_SOURCES.map((source) => {
+      {CATALOG_GROUPS.map((source) => {
         const group = items.filter((i) => i.source === source);
         if (group.length === 0) return null;
         return (
           <section key={source} aria-label={cs.sources[source]}>
             <h3 className="mb-2 flex items-center gap-2 font-mono text-overline uppercase text-text-muted">
-              <SourceLogo source={logoSource(source)} size="sm" />
+              <CatalogGroupLogo group={source} />
               {cs.sources[source]}
             </h3>
             <ul className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border-default">

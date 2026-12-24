@@ -54,7 +54,7 @@ export const listStrings = {
 // Ready widgets of the add-widget and new-dashboard dialogs.
 export const catalogStrings = {
   intro: 'Ready widgets from your connected apps. They show live data.',
-  sources: { moco: 'MOCO', notion: 'Notion', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana' },
+  sources: { moco: 'MOCO', notion: 'Notion', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana', joined: 'Across apps' },
   add: 'Add',
   added: 'Added',
   addLabel: (title: string) => `Add ${title}`,

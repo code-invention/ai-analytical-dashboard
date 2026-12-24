@@ -413,7 +413,7 @@ PRD feature 4.3. Priority: Must. Give dashboards and the AI one canonical, tenan
 - Given the project margin metric, when a user without the Management role queries it, then AIAD returns no internal cost rates and no margin values.
 - Given a metric whose definition management has not approved yet, when a widget or answer shows it, then it labels the metric as "draft definition".
 
-**Notes:** Open definition details: OQ-07. The "draft definition" label is a proposed default (OQ-06).
+**Notes:** Open definition details: OQ-07. The "draft definition" label is a proposed default (OQ-06). **Added 2026-12-23 (Tech Lead, main session; AIAD-537):** the metric `project_overview` joins the apps at the AIAD project: one row for each AIAD project with a confirmed link, with the MOCO hours of the last 30 days, the open and overdue Jira issues and the open and overdue Asana tasks of its linked projects. It is item 5 of the order of work that the main session proposed (the joined layer: project and client pages across apps; OQ-58 D1 has the words). The Tech Lead answered: "start building all of them right here right now, no orchestrator no nothing just develop, open its pr review fix whatever is neccessary and merge to dev". The figures and the period of 30 days are a choice of the main session.
 
 ### REQ-020: Record management approval of metric definitions
 

@@ -3,7 +3,7 @@
 **Story:** AIAD-42 · **Requirement IDs:** REQ-030, REQ-098, REQ-077 · **Labels:** backend, frontend, data · **Estimate:** M
 **Risk:** risk:high — Migration 0072 adds the curated view `curated.v_client_360_tasks` and replaces `curated.v_client_360_deal`. `aiad_app` and `aiad_ai` can read a curated view, and the tenant isolation of the view depends on row-level security. The views store no data and hold no personal data (counts, project names and stage names). No stored data changes. No sign-in change. The reviews of PR #454 and PR #456 gave view-only migrations the label `risk:high`. The PR merges only when the merge checklist in the `code-host` skill is all green (ADR-014).
 **Depends on:** AIAD-533 (the view `curated.v_work_item`), AIAD-535 (migration order: 0072 follows 0071)
-**Branch:** `feat/AIAD-536-client-page-across-apps` off `development` · **Approx. changed lines:** 350 of code and tests, plus docs
+**Branch:** `feat/AIAD-536-client-page-across-apps` off `development` · **Approx. changed lines:** 430 of code and tests, plus docs (350 at the start; the review fix and the follow-ups of PR #458 added the rest)
 **Planned:** 2026-12-23 (main session, on the Tech Lead's word: build it directly, no orchestrator; the words are in the notes of REQ-030 in `docs/requirements.md`).
 
 ## Goal

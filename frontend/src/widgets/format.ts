@@ -18,7 +18,12 @@ const COUNT_COLUMNS = new Set([
   'absence_days',
   'projects',
   'amount',
+  'hours_30d',
+  'open_issues',
+  'overdue_issues',
 ]);
+// The column `source` of the records of a joined widget holds the key of an app.
+const APP_NAMES: Record<string, string> = { moco: 'MOCO', jira: 'Jira', asana: 'Asana' };
 // Dimensions that name a person, a team, a project or a client: the name gets its initials next to it.
 const NAMED_COLUMNS = new Set(['person', 'team', 'project', 'client', 'person_name', 'project_name', 'owner_name', 'client_name']);
 
@@ -30,6 +35,7 @@ export const isNamed = (column: string | undefined) => NAMED_COLUMNS.has(column 
 
 // The text of a table cell. The value itself does not change: sorting and the CSV export use the raw cell.
 export function formatCell(column: string | undefined, cell: Cell): string | number {
+  if (column === 'source' && typeof cell === 'string') return APP_NAMES[cell] ?? cell;
   if (typeof cell !== 'number') return cell ?? '';
   if (isRatio(column)) return percent.format(cell);
   return COUNT_COLUMNS.has(column ?? '') ? count.format(cell) : cell;
