@@ -72,7 +72,8 @@ def _clean(migrated_url: str) -> Iterator[None]:
 async def _card(client: Any, source: str = "moco") -> dict[str, Any]:
     response = await client.get(LIST)
     assert response.status_code == 200
-    return next(c for c in response.json() if c["source"] == source)
+    card: dict[str, Any] = next(c for c in response.json() if c["source"] == source)
+    return card
 
 
 _moco = _card

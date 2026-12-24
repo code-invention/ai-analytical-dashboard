@@ -12,7 +12,8 @@ pytestmark = pytest.mark.req("REQ-013")
 
 async def _tenant(engine: AsyncEngine) -> dict[str, Any]:
     status = await data_status(engine)
-    return next(t for t in status["tenants"] if t["tenant"] == TENANT)
+    tenant: dict[str, Any] = next(t for t in status["tenants"] if t["tenant"] == TENANT)
+    return tenant
 
 
 async def test_req013_connector_state_and_last_run_per_job_type(owner_engine: AsyncEngine) -> None:
