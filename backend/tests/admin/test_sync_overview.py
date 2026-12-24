@@ -219,6 +219,28 @@ async def test_req088_a_sign_in_source_gets_no_token_advice_for_a_refused_reques
     assert every[0]["message"] == sign_in
 
 
+@pytest.mark.integration
+@pytest.mark.req("REQ-088")
+@pytest.mark.req("REQ-096")
+async def test_req088_a_refused_notion_sign_in_gets_the_sentence_under_both_source_names(
+    app_engine: AsyncEngine, migrated_url: str
+) -> None:
+    # Notion is `notion` in the stored rows and `teamos` in the API. The kind of the stored
+    # access must reach the sentence through both names.
+    sign_in = SIGN_IN_REFUSED.format("Notion")
+    _run(migrated_url, A, "backfill", "failed", 0, "SourceAccessRejected", source="notion")
+    async with _client(_app(app_engine, A)) as client:
+        await seed_credentials(app_engine, A, "notion", {"secret": "synthetic-token-0528"})
+        _exec(
+            migrated_url,
+            "UPDATE app.connector_credential SET kind = 'oauth' WHERE source = 'notion'",
+        )
+        card = await _card(client, "teamos")
+        rows = (await client.get(RUNS, params={"source": "teamos"})).json()
+    assert card["lastRun"]["message"] == card["firstImport"]["message"] == sign_in
+    assert (rows[0]["source"], rows[0]["message"]) == ("teamos", sign_in)
+
+
 @pytest.mark.req("REQ-088")
 @pytest.mark.req("REQ-099")
 @pytest.mark.parametrize(
