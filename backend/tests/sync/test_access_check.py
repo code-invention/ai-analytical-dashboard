@@ -176,14 +176,18 @@ async def test_req077_only_permission_names_leave_the_answer_of_a_refused_read(
 ) -> None:
     text = (
         f"{SECRET} {SOURCE_ID} Users:Read users:readme x-users:read https://evil.test:read "
-        f"a.b:read users:read.exe {'a' * 60}:read 9lives:read path/files:read tasks:write "
+        f"a.b:read users:read.exe {'a' * 60}:read 9lives:read path/files:read "
+        "alice:read@corp.example mail bob@acme:read token=abc_def:read <tag:read> tasks:write "
         "one:read two:delete three:read four:read five:read"
     )
     check = await run_probes([("tasks", _refusal(text))])
     assert check.scopes == ("tasks:write", "one:read", "two:delete", "three:read", "four:read")
     out = capsys.readouterr()
     shown = repr(check) + message_for("asana", check) + out.out + out.err
-    for never in (SECRET, SOURCE_ID, "evil", "readme", "Users", "exe", "aaaa", "lives", "files"):
+    for never in (
+        SECRET, SOURCE_ID, "evil", "readme", "Users", "exe", "aaaa", "lives", "files",
+        "alice", "acme", "abc_def", "tag",
+    ):  # fmt: skip
         assert never not in shown
     assert "five" not in shown  # five names at most
 
@@ -203,6 +207,20 @@ async def test_req090_a_refusal_without_a_permission_name_keeps_its_message(prob
     assert message_for("moco", check) == (
         "The key works, but it cannot read time entries. Use an account key with read access."
     )
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_a_listed_name_is_read_from_the_text_values_of_a_json_answer() -> None:
+    body = {
+        "errors": [
+            {"message": "Add the scope \"users:read\" or 'teams:read'."},
+            {"message": "(tasks:write)"},
+        ],
+        "scopes": ["projects:read", 7, None],
+        "users:delete": "a key names a field, not a permission",
+    }
+    check = await run_probes([("tasks", _probe(lambda _: httpx.Response(403, json=body)))])
+    assert check.scopes == ("users:read", "teams:read", "tasks:write", "projects:read")
 
 
 @pytest.mark.req("REQ-077")

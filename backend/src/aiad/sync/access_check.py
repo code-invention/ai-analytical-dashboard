@@ -33,11 +33,17 @@ FailureClass = Literal[
 
 
 # A permission name as a source lists it: `name:read`, `name:write` or `name:delete`. It stands
-# alone: a part of an address, of a path or of a longer word does not count.
-_SCOPE = re.compile(r"(?<![\w.:/-])[a-z][a-z_]{1,40}:(?:read|write|delete)(?!\.?[\w:/-])")
+# alone: next to it is the start or the end of the text, white space, a quote, a comma, a
+# semicolon or a bracket, and a full stop can end its sentence. So a part of an address, of an
+# e-mail address, of a path, of a `key=value` pair or of a longer word does not count.
+_SCOPE = re.compile(
+    r"(?<![^\s\"'`,;(\[{])[a-z][a-z_]{1,40}:(?:read|write|delete)"
+    r"(?=$|[\s\"'`,;)\]}]|\.(?:$|[\s\"'`]))"
+)
 MAX_SCOPES = 5
 _ANSWER_LIMIT = 2000  # a permission name starts in the first characters of a refusal
 _MARGIN = 64  # more than one name and the characters that the pattern reads after it
+_MAX_VALUES = 200  # values of a JSON answer that are looked at
 
 
 @dataclass(frozen=True)
@@ -74,10 +80,34 @@ def _failed(
     return AccessCheck(False, failure_class, entity, tuple(readable), scopes)
 
 
+def _answer_text(response: httpx.Response) -> str:
+    """The text values of a JSON answer in their order, else the plain text.
+
+    A value comes without its JSON escapes, so a quote next to a name is a quote. A key is no
+    value: it names a field, not a permission that the source asks for.
+    """
+    try:
+        pending: list[object] = [response.json()]
+    except (ValueError, RecursionError):
+        return response.text
+    texts: list[str] = []
+    for _ in range(_MAX_VALUES):
+        if not pending:
+            break
+        value = pending.pop()
+        if isinstance(value, str):
+            texts.append(value)
+        elif isinstance(value, dict):
+            pending.extend(reversed(list(value.values())))
+        elif isinstance(value, list):
+            pending.extend(reversed(value))
+    return " ".join(texts)
+
+
 def listed_scopes(response: httpx.Response) -> tuple[str, ...]:
     """The permission names in the answer of a refused read: each one once, five at most."""
     # The text is cut after the margin, so a word that crosses the limit is read whole.
-    text = response.text[: _ANSWER_LIMIT + _MARGIN]
+    text = _answer_text(response)[: _ANSWER_LIMIT + _MARGIN]
     names = [m.group() for m in _SCOPE.finditer(text) if m.start() < _ANSWER_LIMIT]
     return tuple(dict.fromkeys(names))[:MAX_SCOPES]
 
