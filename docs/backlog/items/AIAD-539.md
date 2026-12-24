@@ -46,3 +46,4 @@ Severity: major
 - 2026-12-24 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
 - 2026-12-24 (main-session): in_progress -> in_review
+- 2026-12-24 (main-session): Review of PR 466 (APPROVE on 18e17b03). Finding 1: this bug item is the brief of the task, as for AIAD-527; it holds the fix and the acceptance checks, so no file docs/tasks/AIAD-539.md exists. Finding 2 (a word that crosses the 2000-character limit gave a wrong name): fixed. Finding 3 (a permission name with a dot, for example workspace.typeahead:read, does not count): not changed, the form name:read is the rule of this item; a refusal for such a name keeps the message without a name. Tech Lead checks of the review: the new REQ-090 criterion (confirm or reverse), and the message can show up to five permission names from the answer of any source.
