@@ -292,7 +292,7 @@ Asana has these ready widgets:
 - **Open tasks per project**: one bar for each Asana project.
 - **Tasks per project**: a table with one row for each Asana project. It shows the open tasks, the overdue tasks and the completed tasks.
 
-The Asana widgets show counts only. AIAD does not store the name of a task or the name of its assignee.
+The Asana widgets show counts only. AIAD does not store the name of a task, and it does not read the assignee of a task.
 A task that is in two projects counts in each project, and one time in the total.
 
 The group **Across apps** has one ready widget:

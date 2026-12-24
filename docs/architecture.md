@@ -411,11 +411,11 @@ Decided on 2026-12-17 (Tech Lead, main session). Built on 2026-12-17 (AIAD-495 t
 | Entity | Stored fields | Not stored |
 | --- | --- | --- |
 | `project` | ID, name, archived flag, start date, due date, created and modified time | Notes, members, custom fields |
-| `task` | ID, the IDs of its selected projects (from the `projects` field), assignee ID, subtype (task, milestone, approval), completed flag, completed time, created and modified time, due date | Task name, description, comments, attachments, custom fields, subtasks, section names (AIAD-527: a section needs a scope that Asana does not give to OAuth apps) |
+| `task` | ID, the IDs of its selected projects (from the `projects` field), subtype (task, milestone, approval), completed flag, completed time, created and modified time, due date | Task name, description, comments, attachments, custom fields, subtasks, section names (AIAD-527), the assignee (AIAD-540: a field of a user needs the scope `users:read`, and the sign-in does not ask for it) |
 
 - A task can be in more than one project in Asana. AIAD keeps one record for each task. The record lists the selected projects of the task. A project that is not selected is not listed.
 - The task name is not stored, as the Jira issue summary is not stored (REQ-077).
-- No user entity. The assignee is an Asana user ID only. AIAD reads no name and no email from Asana (§9).
+- No user entity, and no user data: AIAD reads no assignee, no user ID, no name and no email from Asana (§9). The requests name no field of a user. The first version asked for `assignee.gid`; Asana answered each task request of an import with a 403 ("scopes must be present: users:read"), so no first import passed (AIAD-540). The access test of AIAD-539 showed the cause. Asana people need the scope `users:read` in the sign-in and a rule for people (decision D1): one later task adds both.
 - Each request names its fields with `opt_fields`, so Asana returns no field outside the allow-list.
 
 **Sync**
@@ -620,7 +620,6 @@ This is the technical inventory that REQ-077 requires. It is not a legal documen
 | Webhook secret of a tenant (sealed, AES-256-GCM; not personal data) | IT Operations | `app.webhook_secret` (`ciphertext`) | nobody (no role can read it; only `app.webhook_lookup` opens it for the API) | Until IT Operations replaces it |
 | Notion user who approves the OAuth access (`owner` in the token response: name, avatar, possibly email) | Notion | Not stored: the callback drops it in memory and never logs it | nobody | Not stored |
 | Asana user who approves the OAuth access (`data` in the token response: ID, name, email) (§5.3, §5.4) | Asana | Not stored: dropped in memory and never logged | nobody | Not stored |
-| Asana assignee (Asana user ID only; no name, no email) (REQ-098) | Asana | `raw.record` (task). Not in `core.work_item`: a work item has no person column | Management of the tenant (through curated views only; no view reads it now) | While the task is in a selected project; reconciliation removes it |
 | Asana section name of a task (free text of the project team) (REQ-098). **Not read since AIAD-527 (2026-12-23):** no Dev record held one on that day | Asana | none now; a record stored before AIAD-527 would hold it in `raw.record` (task, `section_names`) | Management of the tenant (no view reads it) | The reconciliation trims it with the project ID of a project that left |
 | Asana project name (a business name, as in `core.project`), and the Asana workspace name and project names in the connect dialog (REQ-098) | Asana | `raw.record`, `core.project` (`name`); the workspace name and the list in the dialog are read live and not stored | Management; the Admin in the connect dialog and on the project mapping screen (REQ-017) | While the project is selected; reconciliation removes a deselected project |
 | Jira site name and avatar in the list of sites of an OAuth access (§5.4) | Atlassian | Not stored: AIAD keeps the site ID and the site address only (`app.connector.config`) | The Admin sees the site address in the connect dialog | Not stored |

@@ -3,8 +3,8 @@
 A project goes to `core.project`. A task goes to `core.work_item`, and its selected projects go
 to `core.work_item_project` (AIAD-532). A task does not go to `core.issue`: the issue aggregate
 and `curated.v_project_risk` read every row of that table without a source filter, so an Asana
-task there would change the Jira figures. A work item holds no name and no person: the assignee
-ID stays in `raw.record`.
+task there would change the Jira figures. A work item holds no name and no person: AIAD reads
+no assignee from Asana (AIAD-540).
 
 A run reads project after project: the project record, then its tasks. A task of two projects
 comes once under each project, with the same list. So the link to a project that the run has
