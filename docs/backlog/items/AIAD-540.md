@@ -3,12 +3,13 @@ key: AIAD-540
 type: bug
 title: The Asana first import fails because the task request asks for the
   assignee, which needs the scope users:read
-status: in_progress
+status: in_review
 parent: AIAD-488
 labels:
   - backend
   - risk:medium
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/467
 ---
 Environment: dev; deploy `103f3c2b` (2026-12-24). The tenant with the Asana sign-in. Cause shown by the access test of AIAD-539: the Tech Lead selected "Test again" on 2026-12-24.
 
@@ -42,3 +43,4 @@ Severity: major
 ## Log
 - 2026-12-24 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
+- 2026-12-24 (main-session): in_progress -> in_review
