@@ -18,6 +18,9 @@ const COUNT_COLUMNS = new Set([
   'absence_days',
   'projects',
   'amount',
+  'hours_30d',
+  'open_issues',
+  'overdue_issues',
 ]);
 // Dimensions that name a person, a team, a project or a client: the name gets its initials next to it.
 const NAMED_COLUMNS = new Set(['person', 'team', 'project', 'client', 'person_name', 'project_name', 'owner_name', 'client_name']);

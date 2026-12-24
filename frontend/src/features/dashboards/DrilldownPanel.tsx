@@ -43,6 +43,9 @@ interface DrillResult {
 }
 
 const CLIENT = 'client_id';
+// The records of a joined widget (`project_overview`) hold the key of an app in this column. Only the
+// record views of the API reach this panel, never an uploaded file, so the name of the app is safe here.
+const APP = 'source';
 const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -175,7 +178,7 @@ export function DrilldownPanel({
                       scope="col"
                       className={`h-9.5 whitespace-nowrap px-4 font-mono text-overline uppercase text-text-muted ${c.type === 'number' ? 'text-right' : ''}`}
                     >
-                      {columnLabel(c.name)}
+                      {c.name === APP ? s.appColumn : columnLabel(c.name)}
                     </th>
                   ))}
                 </tr>
@@ -196,6 +199,8 @@ export function DrilldownPanel({
                             ) : (
                               ''
                             )
+                          ) : c.name === APP && typeof cell === 'string' ? (
+                            (s.apps[cell] ?? cell)
                           ) : (
                             show(cell, c.type)
                           )}

@@ -52,10 +52,13 @@ def test_req019_list_holds_only_metrics_that_aiad_calculates() -> None:
         "open_tasks",
         "overdue_tasks",
         "task_status",
+        "project_overview",
         "delivery_health",
     ]
     for definition in DEFINITIONS:
-        assert METRICS[definition.key].sources == (definition.source,)
+        sources = METRICS[definition.key].sources
+        # A metric that joins apps has the source "apps".
+        assert definition.source == (sources[0] if len(sources) == 1 else "apps")
 
 
 @pytest.mark.req("REQ-020")
@@ -85,6 +88,7 @@ async def test_req020_admin_and_management_read_title_source_and_text(
         "Open tasks",
         "Overdue tasks",
         "Tasks by status",
+        "Projects across apps",
         "Delivery health",
     ]
     assert [m["source"] for m in body] == [
@@ -93,6 +97,7 @@ async def test_req020_admin_and_management_read_title_source_and_text(
         "notion",
         *["hubspot"] * 4,
         *["asana"] * 3,
+        "apps",
         "jira",
     ]
     # No draft, no version and no approver: the approval step is gone.

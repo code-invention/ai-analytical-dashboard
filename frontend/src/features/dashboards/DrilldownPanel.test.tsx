@@ -301,6 +301,40 @@ it('[REQ-028] the records show names and readable headings, and no ID column', a
   expect(within(table).getByRole('link', { name: /Open Client 360/ })).toHaveAttribute('href', `/clients/${CLIENT}`);
 });
 
+it('[REQ-028] the records of a joined widget name the app, and an empty figure stays empty', async () => {
+  respond = () =>
+    Response.json({
+      ...records,
+      columns: [
+        { name: 'source', type: 'string' },
+        { name: 'source_project_names', type: 'string' },
+        { name: 'hours_30d', type: 'number' },
+        { name: 'open_issues', type: 'number' },
+        { name: 'open_tasks', type: 'number' },
+      ],
+      rows: [
+        ['asana', 'Portal launch, Portal support', null, null, 3],
+        ['jira', 'PORTAL', null, 7, null],
+        ['moco', 'Portal in MOCO', 1250.5, null, null],
+      ],
+    });
+  panel();
+  const table = await screen.findByRole('table');
+  const headings = within(table)
+    .getAllByRole('columnheader')
+    .map((h) => h.textContent);
+  expect(headings).toEqual(['App', 'Projects in the app', 'Hours, last 30 days', 'Open issues', 'Open tasks']);
+  const rows = within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => within(r).getAllByRole('cell').map((c) => c.textContent));
+  expect(rows).toEqual([
+    ['Asana', 'Portal launch, Portal support', '', '', '3'],
+    ['Jira', 'PORTAL', '', '7', ''],
+    ['MOCO', 'Portal in MOCO', '1,250.5', '', ''],
+  ]);
+});
+
 it('[REQ-028] a null bar value gets no value button', async () => {
   renderIn(
     <Host

@@ -220,6 +220,7 @@ A deal shows its name, its stage, its status, its amount, its close date, its ow
 An absence day shows its date, the person and the teams of the person.
 A Notion project shows its name, its status, its client and its start date.
 An Asana task shows its project, its type, its due date, its dates of creation and completion, and if it is overdue or completed. It shows no name. A task of two projects is one record for each project.
+A row of **Projects across apps** shows one record for each linked app: the app, the names of the linked projects in that app, and the figures of that app.
 A value without an ID, for example **No team**, has no records.
 
 If there are too many records, the panel shows only the first records.
@@ -261,6 +262,7 @@ The dialog lists the ready widgets of each connected source, for example **Hours
 Select **Add** next to a widget. The widget appears on the dashboard, and the button shows **Added**.
 You can add more than one widget. Select **Done** to close the dialog.
 A Notion, Jira, HubSpot or Asana widget shows only when that source is connected.
+The widget of the group **Across apps** shows when Jira or Asana is connected.
 
 MOCO has these ready widgets:
 
@@ -290,8 +292,17 @@ Asana has these ready widgets:
 - **Open tasks per project**: one bar for each Asana project.
 - **Tasks per project**: a table with one row for each Asana project. It shows the open tasks, the overdue tasks and the completed tasks.
 
-The Asana widgets show counts only. AIAD does not store the name of a task or the name of its assignee.
+The Asana widgets show counts only. AIAD does not store the name of a task, and it does not read the assignee of a task.
 A task that is in two projects counts in each project, and one time in the total.
+
+The group **Across apps** has one ready widget:
+
+- **Projects across apps**: a table with one row for each AIAD project that has a confirmed link to a MOCO, Jira or Asana project (see 9.3).
+  It shows the MOCO hours of the last 30 days, the open and the overdue Jira issues, and the open and the overdue Asana tasks.
+
+The figure of a project is the sum of its linked projects in that app.
+A figure is empty when the project has no link to that app.
+An AIAD project without a link has no row.
 
 For a widget with a target, a comparison period or an uploaded dataset, select **Custom widget**.
 Enter or choose these fields:
@@ -370,6 +381,7 @@ The table lists these metrics:
 | Open tasks | Asana | The number of Asana tasks that are not completed. A task of two projects counts in each project, and once in the total. |
 | Overdue tasks | Asana | The number of open Asana tasks with a due date before today. |
 | Tasks by status | Asana | Three figures for each Asana project: the open tasks, the overdue tasks and the completed tasks. The completed tasks start 24 months before the first import. |
+| Projects across apps | MOCO, Jira, Asana | One row for each AIAD project with a linked MOCO, Jira or Asana project. Hours: the MOCO hours of the last 30 days. Issues: the open and the overdue Jira issues. Tasks: the open and the overdue Asana tasks. A figure is empty without a link to that app. If two or more projects of one app link to the AIAD project, the row shows their figures together, and an Asana task that is in two of them counts once. |
 | Delivery health | Jira | Three figures for each Jira project: the overdue share, the sprint completion and the open bugs. |
 
 The page is read-only.
@@ -431,7 +443,7 @@ Below the top card, the page shows these parts:
 - **Asana tasks**: the Asana projects that link to a project of the client, with the columns **Project**, **Open tasks**, **Overdue** and **Completed**.
   A task that is in two linked Asana projects shows in the row of each project. The figure **Open tasks** in the header counts it once, so the header can show a lower number than the sum of the rows.
   This part shows when the tenant uses Asana.
-  It shows counts only. AIAD does not store the name of a task or the name of its assignee.
+  It shows counts only. AIAD does not store the name of a task, and it does not read the assignee of a task.
   A task of two linked Asana projects counts in each project.
 
 If a source has no link, the page shows **No linked record**.
@@ -672,6 +684,9 @@ With an API key, select **Next**.
 AIAD tests the access.
 If the test passes, the page shows **The access works. AIAD stored it.**
 If the test fails, the page shows **The test did not pass.**
+The message says what AIAD cannot read.
+If the source names a permission that it asks for, the message shows the name, for example **Asana asks for the permission users:read.**
+Give this message to IT Operations.
 Select **Back** to change the values, or **Test again** to test again.
 
 With an API key, AIAD keeps no value until the test passes.
@@ -725,11 +740,13 @@ The panel **Manage <source>** shows:
 - **Last successful sync**
 - **First import**: the end time of the first import and the number of records that it brought in.
 - **Last error**: this part shows only when a run failed.
+  For a source that you connected with a sign-in, the text can say that the source refused a request of AIAD. Then select **Test again** to see the cause.
 - **Recent runs**: the type, the result, the start time and the number of records saved.
 
 The panel has these buttons:
 
 - **Test again**: tests the stored access.
+  After a failed sync, the test can show what the source refuses and which permission it asks for.
 - **Replace access**: enters a new access.
 - **Change what to sync**: changes the projects (Jira, Asana) or the databases (Notion).
   If you remove a project, AIAD asks you to confirm. AIAD then removes the project and its records at the next reconciliation.
