@@ -109,6 +109,9 @@ export const drillStrings = {
   notPossible: 'Drill-down is not possible for this widget.',
   truncated: (limit: number) => `Showing the first ${limit} records. Narrow the filters to see the rest.`,
   clientLink: 'Open Client 360',
+  // The records of a joined widget have one row for each app.
+  appColumn: 'App',
+  apps: { moco: 'MOCO', jira: 'Jira', asana: 'Asana' } as Record<string, string>,
   showRecords: (label: string) => `Show records for ${label}`,
   valuesLabel: 'Show the records of a value',
   openClient: (label: string) => `Open Client 360 for ${label}`,
