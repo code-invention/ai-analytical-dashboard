@@ -684,6 +684,9 @@ With an API key, select **Next**.
 AIAD tests the access.
 If the test passes, the page shows **The access works. AIAD stored it.**
 If the test fails, the page shows **The test did not pass.**
+The message says what AIAD cannot read.
+If the source names a permission that it asks for, the message shows the name, for example **Asana asks for the permission users:read.**
+Give this message to IT Operations.
 Select **Back** to change the values, or **Test again** to test again.
 
 With an API key, AIAD keeps no value until the test passes.
@@ -742,6 +745,7 @@ The panel **Manage <source>** shows:
 The panel has these buttons:
 
 - **Test again**: tests the stored access.
+  After a failed sync, the test can show what the source refuses and which permission it asks for.
 - **Replace access**: enters a new access.
 - **Change what to sync**: changes the projects (Jira, Asana) or the databases (Notion).
   If you remove a project, AIAD asks you to confirm. AIAD then removes the project and its records at the next reconciliation.

@@ -1,6 +1,7 @@
 """Asana connector tests on synthetic payloads; the recorder fails on any write call."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -181,6 +182,65 @@ async def test_req090_missing_task_permission_names_tasks() -> None:
         "tasks",
         ("projects",),
     )
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.req("REQ-098")
+async def test_req090_a_refused_task_read_names_the_permission_that_asana_asks_for() -> None:
+    # AIAD-539: the form of Asana's answer for a missing scope, with a synthetic help address.
+    refusal = {
+        "errors": [
+            {
+                "message": "The following scopes must be present to fulfill this request: "
+                "users:read",
+                "help": "https://asana.test/help/SYN-HELP-539",
+            }
+        ]
+    }
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/1.0/tasks":
+            return httpx.Response(403, json=refusal)
+        return _respond()(request)
+
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        router.route().mock(side_effect=respond)
+        check = await _connector(projects=[SELECTED]).check_access()
+    assert check == AccessCheck(
+        False, "permission_missing", "tasks", ("projects",), ("users:read",)
+    )
+    message = message_for("asana", check)
+    assert message == (
+        "The token works, but it cannot read tasks. "
+        "Asana asks for the permission users:read. Contact IT Operations."
+    )
+    assert "SYN-HELP" not in repr(check) + message
+
+
+@pytest.mark.req("REQ-098")
+@pytest.mark.req("REQ-090")
+async def test_req098_the_test_sends_the_task_request_of_the_first_import() -> None:
+    # AIAD-539: a request that Asana refuses in the first import must fail the test also.
+    def respond(request: httpx.Request) -> httpx.Response:
+        one = request.url.path == f"/api/1.0/projects/{SELECTED}"
+        return httpx.Response(200, json={"data": {"gid": SELECTED} if one else [{"gid": "11"}]})
+
+    def task_request(recorder: CallRecorder) -> dict[str, str]:
+        (call,) = [c for c in recorder.calls if c.url.path == "/api/1.0/tasks"]
+        return dict(call.url.params)
+
+    now = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+    tested, imported = CallRecorder(respond), CallRecorder(respond)
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        tested.install(router)
+        check = await _connector(projects=[SELECTED], clock=lambda: now).check_access()
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        imported.install(router)
+        pages = [p async for p in _connector(projects=[SELECTED], clock=lambda: now).backfill(None)]
+    assert check.ok
+    assert len(pages) == 1
+    assert task_request(tested) == {**task_request(imported), "limit": "1"}
+    assert task_request(tested)["completed_since"] == "2024-12-24T10:00:00Z"
 
 
 @pytest.mark.req("REQ-090")

@@ -85,8 +85,9 @@ class AsanaConnector:
         """`GET /workspaces`, then one project and one task (REQ-090).
 
         The project and the task are read with the fields of the sync, so a field that the
-        access cannot read fails the test and not the first import (AIAD-527). An empty
-        workspace passes: no task is read, so the result names projects only.
+        access cannot read fails the test and not the first import (AIAD-527). The task read
+        is the task request of the first import, with one row (AIAD-539). An empty workspace
+        passes: no task is read, so the result names projects only.
         """
         found: dict[str, str | None] = {"project": None}
 
@@ -108,7 +109,10 @@ class AsanaConnector:
             project = self._projects[0] if self._projects else found["project"]
             if project is None:
                 raise NotTestedError
-            return await self._get(TASKS, mapping.TASK_OPT_FIELDS, project=project, limit=1)
+            since = _stamp(_months_back(self._clock(), BACKFILL_MONTHS))
+            return await self._get(
+                TASKS, mapping.TASK_OPT_FIELDS, project=project, limit=1, completed_since=since
+            )
 
         return await run_probes([("projects", projects), ("tasks", tasks)])
 
@@ -179,7 +183,7 @@ class AsanaConnector:
         if not self._projects:
             yield SyncPage([], None)
             return
-        stamp = since.strftime("%Y-%m-%dT%H:%M:%SZ")
+        stamp = _stamp(since)
         first, token = self._position(cursor)
         skipped = 0
         for index in range(first, len(self._projects)):
@@ -260,6 +264,10 @@ class AsanaConnector:
 
 def _offset(token: str) -> dict[str, str]:
     return {"offset": token} if token else {}
+
+
+def _stamp(since: datetime) -> str:
+    return since.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _months_back(now: datetime, months: int) -> datetime:

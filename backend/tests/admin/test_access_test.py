@@ -118,6 +118,38 @@ async def test_req070_a_403_logs_the_class_and_no_id_no_secret_no_status_code(
         assert text not in json.dumps(body)
 
 
+class _Scoped(FakeConnector):
+    async def check_access(self) -> AccessCheck:
+        async def probe() -> httpx.Response:
+            message = f"The following scopes must be present: users:read ({SOURCE_ID} {SECRET})"
+            return httpx.Response(403, json={"errors": [{"message": message}]})
+
+        return await run_probes([("tasks", probe)])
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.req("REQ-070")
+async def test_req090_the_answer_names_the_listed_permission_and_keeps_its_shape(
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    structlog.reset_defaults()
+    body = await _call(_Scoped("moco"), monkeypatch)
+    captured = capfd.readouterr()
+    output = captured.out + captured.err
+    # AIAD-539: the names are in the message only; the result shape of the API does not change.
+    assert set(body) == {"ok", "failureClass", "entity", "message", "readable"}
+    assert (body["failureClass"], body["entity"]) == ("permission_missing", "tasks")
+    assert body["message"] == (
+        "The key works, but it cannot read tasks. "
+        "MOCO asks for the permission users:read. Contact IT Operations."
+    )
+    # The log entry of a test holds the source and the failure class only.
+    for text in (SOURCE_ID, SECRET, "403", "users:read"):
+        assert text not in output
+    for text in (SOURCE_ID, SECRET, "403"):
+        assert text not in json.dumps(body)
+
+
 @pytest.mark.req("REQ-070")
 async def test_req070_one_connector_test_event_per_test_with_the_error_class(
     monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]

@@ -33,3 +33,4 @@ Severity: minor
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-24 (main-session): AIAD-539 corrected the access-test line of architecture 5.3 (the test reads with the opt_fields of the sync, and the task read is the task request of the first import). The message for a sign-in connection stays open here.
