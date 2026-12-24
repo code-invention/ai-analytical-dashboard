@@ -3,7 +3,7 @@ key: AIAD-538
 type: task
 title: "Show the app name in the records of Projects across apps, and add the
   follow-up tests of PR #460"
-status: backlog
+status: in_progress
 parent: AIAD-42
 labels:
   - frontend
@@ -29,3 +29,4 @@ The records of the widget **Projects across apps** show the name of each app (MO
 
 ## Log
 - 2026-12-23 (main-session): created
+- 2026-12-24 (main-session): backlog -> in_progress
