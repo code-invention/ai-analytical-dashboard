@@ -138,3 +138,74 @@ async def test_req090_other_client_errors_are_not_a_missing_permission(status: i
     check = await run_probes([("users", _answer(200)), ("absences", _answer(status))])
     assert (check.failure_class, check.entity) == ("unreachable", None)
     assert check.readable == ("users",)
+
+
+def _refusal(message: str, status: int = 403) -> Probe:
+    body = {"errors": [{"message": message, "help": f"https://src.test/help/{SOURCE_ID}"}]}
+    return _probe(lambda _: httpx.Response(status, json=body))
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_a_refused_read_names_the_permission_that_the_source_lists() -> None:
+    probe = _refusal("The following scopes must be present to fulfill this request: users:read.")
+    check = await run_probes([("projects", _answer(200)), ("tasks", probe)])
+    assert check == AccessCheck(
+        False, "permission_missing", "tasks", ("projects",), ("users:read",)
+    )
+    assert message_for("asana", check) == (
+        "The token works, but it cannot read tasks. "
+        "Asana asks for the permission users:read. Contact IT Operations."
+    )
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_two_listed_permissions_show_once_each_in_the_order_of_the_answer() -> None:
+    probe = _refusal("One of these scopes must be present: teams:read, users:read, teams:read")
+    check = await run_probes([("tasks", probe)])
+    assert check.scopes == ("teams:read", "users:read")
+    assert message_for("asana", check) == (
+        "The token works, but it cannot read tasks. "
+        "Asana asks for the permissions teams:read and users:read. Contact IT Operations."
+    )
+
+
+@pytest.mark.req("REQ-077")
+@pytest.mark.req("REQ-070")
+async def test_req077_only_permission_names_leave_the_answer_of_a_refused_read(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    text = (
+        f"{SECRET} {SOURCE_ID} Users:Read users:readme x-users:read https://evil.test:read "
+        f"a.b:read users:read.exe {'a' * 60}:read 9lives:read path/files:read tasks:write "
+        "one:read two:delete three:read four:read five:read"
+    )
+    check = await run_probes([("tasks", _refusal(text))])
+    assert check.scopes == ("tasks:write", "one:read", "two:delete", "three:read", "four:read")
+    out = capsys.readouterr()
+    shown = repr(check) + message_for("asana", check) + out.out + out.err
+    for never in (SECRET, SOURCE_ID, "evil", "readme", "Users", "exe", "aaaa", "lives", "files"):
+        assert never not in shown
+    assert "five" not in shown  # five names at most
+
+
+@pytest.mark.req("REQ-090")
+@pytest.mark.parametrize(
+    "probe",
+    [
+        _answer(403),  # a refusal that lists no permission
+        _probe(lambda _: httpx.Response(403, content=b"\xff\xfe not json users")),
+        _refusal("users:read", status=404),  # only a refused read (403) names a permission
+    ],
+)
+async def test_req090_a_refusal_without_a_permission_name_keeps_its_message(probe: Probe) -> None:
+    check = await run_probes([("users", _answer(200)), ("time entries", probe)])
+    assert check == AccessCheck(False, "permission_missing", "time entries", ("users",))
+    assert message_for("moco", check) == (
+        "The key works, but it cannot read time entries. Use an account key with read access."
+    )
+
+
+@pytest.mark.req("REQ-090")
+async def test_req090_a_rejected_access_names_no_permission() -> None:
+    check = await run_probes([("users", _refusal("tasks:read", status=401))])
+    assert check == AccessCheck(False, "access_rejected", None, ())

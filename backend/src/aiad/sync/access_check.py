@@ -3,8 +3,14 @@
 A connector lists one read probe per entity type it syncs. `run_probes` sends them in order and
 stops at the first failure. The result holds a failure class, never a status code, a request
 detail or a secret; the plain-language text lives in `aiad.admin.access_messages`.
+
+A refused read (403) can list the permissions that the source asks for (Asana: "The following
+scopes must be present ..."). The result keeps these names and no other text of the answer: a
+failed run stores its error class only (REQ-077), so the test is where an Admin sees the cause
+(AIAD-539).
 """
 
+import re
 import socket
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -26,14 +32,25 @@ FailureClass = Literal[
 ]
 
 
+# A permission name as a source lists it: `name:read`, `name:write` or `name:delete`. It stands
+# alone: a part of an address, of a path or of a longer word does not count.
+_SCOPE = re.compile(r"(?<![\w.:/-])[a-z][a-z_]{1,40}:(?:read|write|delete)(?!\.?[\w:/-])")
+MAX_SCOPES = 5
+_ANSWER_LIMIT = 2000  # characters of a refusal that are searched for permission names
+
+
 @dataclass(frozen=True)
 class AccessCheck:
-    """`entity` names the failed entity type; `readable` holds the ones that passed."""
+    """`entity` names the failed entity type; `readable` holds the ones that passed.
+
+    `scopes` holds the permission names that a refused read lists, and nothing else of it.
+    """
 
     ok: bool
     failure_class: FailureClass | None
     entity: str | None
     readable: tuple[str, ...]
+    scopes: tuple[str, ...] = ()
 
 
 class NotTestedError(Exception):
@@ -47,8 +64,19 @@ class NotADatabaseError(Exception):
 Probe = Callable[[], Awaitable[httpx.Response]]
 
 
-def _failed(failure_class: FailureClass, entity: str | None, readable: list[str]) -> AccessCheck:
-    return AccessCheck(False, failure_class, entity, tuple(readable))
+def _failed(
+    failure_class: FailureClass,
+    entity: str | None,
+    readable: list[str],
+    scopes: tuple[str, ...] = (),
+) -> AccessCheck:
+    return AccessCheck(False, failure_class, entity, tuple(readable), scopes)
+
+
+def listed_scopes(response: httpx.Response) -> tuple[str, ...]:
+    """The permission names in the answer of a refused read: each one once, five at most."""
+    names = _SCOPE.findall(response.text[:_ANSWER_LIMIT])
+    return tuple(dict.fromkeys(names))[:MAX_SCOPES]
 
 
 def _is_dns_failure(exc: BaseException | None) -> bool:
@@ -99,6 +127,7 @@ async def run_probes(probes: Sequence[tuple[str, Probe]]) -> AccessCheck:
         failure = _status_class(response.status_code, first=index == 0)
         if failure is not None:
             named = entity if failure in ("permission_missing", "not_a_database") else None
-            return _failed(failure, named, readable)
+            scopes = listed_scopes(response) if response.status_code == 403 else ()
+            return _failed(failure, named, readable, scopes)
         readable.append(entity)
     return AccessCheck(True, None, None, tuple(readable))

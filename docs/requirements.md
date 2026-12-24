@@ -1424,11 +1424,14 @@ Access and choices per source (the examples are synthetic):
 - Given a check that fails, when the result shows, then the message says what failed, the likely cause and the next action, in plain language (for example "MOCO did not accept the key. Copy the whole key again from MOCO." or "The key works, but it cannot read time entries. Use an account API key with read access.").
 - Given each failure class (access rejected, read permission missing, address not found, source rate limit, source not reachable, time-out), when the test meets it, then AIAD shows the message of that class from one reviewed list of messages.
 - Given any test message, when it shows, then it contains no secret, no source ID value and no stack trace, and an HTTP status code is never the only content.
+- Given a refused read whose answer lists the permissions that the source asks for, when the result shows, then the message names the entity type and these permissions, and tells the Admin to contact IT Operations (for example "The token works, but it cannot read tasks. Asana asks for the permission users:read. Contact IT Operations."). AIAD takes only permission names of the form `name:read`, `name:write` or `name:delete` from the answer, five at most, and no other text of the answer.
 - Given a test that takes longer than 20 seconds (proposed), when the time ends, then AIAD stops the test and says that the source did not answer in time and that the Admin can try again in a few minutes.
 - Given a failed test, when the Admin selects "Back" and changes the access, then the Admin can run the test again.
 - Given a test result, when AIAD writes a log entry, then the entry has the source and the failure class and no secret (REQ-070).
 
 **Notes:** The test runs automatically after step 1 and again with "Test again" (REQ-095). This requirement makes the "clear error message" of REQ-002 measurable. The messages are in English (REQ-083) and in ASD-STE100. The pull request that adds them shows the full list for review.
+
+- **Changed 2026-12-24 (main session; AIAD-539):** The criterion on the permission names is new. Reason: the first Asana import on Dev failed again after AIAD-527, and AIAD keeps only the error class of a failed run (REQ-077), so nobody could see what Asana refused. The test is the place where an Admin sees the cause. The Tech Lead did not order this change: the main session made it to find the cause, and the Tech Lead can reverse it.
 
 ### REQ-091: Choose what to sync from lists in the connect dialog
 
@@ -1596,7 +1599,7 @@ Access and choices per source (the examples are synthetic):
 
 - Given the Data sources page, when an Admin opens it, then it shows a card "Asana" between Jira and HubSpot, with the Asana logo, the kind "Work management" and, without saved access, the line "Imports projects and tasks." The card has the states, the counts (projects and tasks) and the actions of REQ-088.
 - Given step 1 for Asana on the API key path, when the dialog shows it, then it shows one field, the Asana personal access token, and the help text says where the Admin creates the token, that the token has all the rights of its user, and that "Connect with Asana" is the better way when it is available (REQ-089, REQ-099).
-- Given Asana access from step 1, when the test runs, then AIAD checks that Asana accepts the access and that the access can read projects and tasks, and the result uses the failure classes and the message rules of REQ-090 (for example "Asana accepted the access. AIAD can read projects and tasks.").
+- Given Asana access from step 1, when the test runs, then AIAD checks that Asana accepts the access and that the access can read projects and tasks, and the result uses the failure classes and the message rules of REQ-090 (for example "Asana accepted the access. AIAD can read projects and tasks."). The test reads the project and the task with the fields of the sync, and the task read is the task request of the first import with one row (AIAD-527, AIAD-539).
 - Given a passed test and an account with one Asana workspace, when step 3 opens, then AIAD uses that workspace and shows its name. Given an account with two or more workspaces, when step 3 opens, then the Admin selects one workspace first.
 - Given a workspace, when step 3 lists the projects, then it lists the projects of the workspace that are not archived, by name, with a "Select all" control and a search field for more than 10 projects, and "Next" needs at least one selected project.
 - Given the first import, when it runs, then AIAD imports the selected projects, each open task in them and each task in them that was completed in the last 24 months (REQ-007).

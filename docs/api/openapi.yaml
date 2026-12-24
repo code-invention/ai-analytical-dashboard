@@ -2289,7 +2289,7 @@ components:
           description: Display name of the entity type that failed (permission_missing, not_a_database); otherwise null.
         message:
           type: string
-          description: Plain-language text from the reviewed list; never a secret, a source ID, a stack trace or only a status code.
+          description: Plain-language text from the reviewed list; never a secret, a source ID, a stack trace or only a status code. For a refused read, the text can name the permissions that the source lists in its answer (for example `users:read`).
         readable:
           type: array
           items: { type: string }
