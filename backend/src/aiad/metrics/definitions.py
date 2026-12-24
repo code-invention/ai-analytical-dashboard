@@ -13,7 +13,7 @@ from dataclasses import dataclass
 class Definition:
     key: str  # the metric key of the query compiler
     title: str
-    source: str  # the connector that the data comes from
+    source: str  # the connector that the data comes from; "apps" for a metric that joins apps
     text: str
 
     def to_json(self) -> dict[str, str]:
@@ -94,6 +94,15 @@ DEFINITIONS = (
         "asana",
         "Three figures for each Asana project: the open tasks, the overdue tasks and the"
         " completed tasks. The completed tasks start 24 months before the first import.",
+    ),
+    Definition(
+        "project_overview",
+        "Projects across apps",
+        "apps",
+        "One row for each AIAD project with a linked MOCO, Jira or Asana project. Hours: the"
+        " MOCO hours of the last 30 days. Issues: the open and the overdue Jira issues. Tasks:"
+        " the open and the overdue Asana tasks; a task of two linked projects counts once."
+        " A figure is empty without a link to that app.",
     ),
     Definition(
         "delivery_health",

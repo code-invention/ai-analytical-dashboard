@@ -5,6 +5,7 @@ import {
   Database,
   FolderKanban,
   Handshake,
+  Layers,
   ListChecks,
   Percent,
   Sparkles,
@@ -26,6 +27,7 @@ const METRIC_MARKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
   open_tasks: { icon: ListChecks, tone: 'pink' },
   overdue_tasks: { icon: ListChecks, tone: 'pink' },
   task_status: { icon: ListChecks, tone: 'pink' },
+  project_overview: { icon: Layers, tone: 'neutral' },
 };
 // A widget on an uploaded file, or a metric without its own mark.
 const DATASET_MARK = { icon: Database, tone: 'neutral' as Tone };

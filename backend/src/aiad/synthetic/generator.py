@@ -422,7 +422,6 @@ def _asana(b: _Builder, size: Scale, count: Callable[[int], int], start: date, d
             gid,
             {
                 "project_gids": [p["source_id"] for p in chosen],
-                "assignee_gid": f"90{rng.randrange(8):04d}",
                 "resource_subtype": "default_task",
                 "completed": done,
                 "completed_at": _at(created + timedelta(days=3)).isoformat() if done else None,

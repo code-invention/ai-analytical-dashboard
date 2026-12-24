@@ -34,6 +34,15 @@ it('[REQ-033] an Asana widget is hidden unless the Asana connector is listed', (
   expect(hiddenByConnector({ sources: ['asana'] }, settled('asana'))).toBe(false);
 });
 
+it('[REQ-033] a widget that joins apps shows when one of its gated connectors is listed', () => {
+  const joined = { sources: ['moco', 'jira', 'asana'] };
+  expect(hiddenByConnector(joined, settled('moco', 'jira'))).toBe(false);
+  expect(hiddenByConnector(joined, settled('asana'))).toBe(false);
+  // MOCO alone is not enough: the widget then has the hours and nothing to join them with.
+  expect(hiddenByConnector(joined, settled('moco', 'hubspot'))).toBe(true);
+  expect(hiddenByConnector(joined, pending)).toBe(true);
+});
+
 it('[REQ-033] a gated widget stays hidden while the freshness call loads, fails or returns no list', () => {
   expect(hiddenByConnector({ sources: ['jira'] }, pending)).toBe(true);
   expect(hiddenByConnector({ sources: ['hubspot'] }, failed)).toBe(true);

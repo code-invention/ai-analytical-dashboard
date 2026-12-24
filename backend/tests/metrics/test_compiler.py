@@ -57,6 +57,15 @@ def test_req024_deferred_metric_is_rejected(metric: str) -> None:
 
 
 @pytest.mark.req("REQ-024")
+def test_req024_a_grouped_only_metric_is_rejected_without_its_dimension() -> None:
+    # project_overview has no total: a source project can link to two AIAD projects.
+    with pytest.raises(CompileError, match="metric project_overview needs the dimension project"):
+        compile_query(_q(metric="project_overview"), T)
+    compiled = compile_query(_q(metric="project_overview", dimensions=["project"]), T)
+    assert "curated.v_project_360" in compiled.sql
+
+
+@pytest.mark.req("REQ-024")
 def test_req024_values_are_bind_parameters_and_sql_holds_only_allowlisted_text() -> None:
     compiled = compile_query(
         _q(dimensions=["client"], filters={"client": [CLIENT]}, time_range="2026-01/2026-03"), T

@@ -1,7 +1,8 @@
 """The reviewed list of access test messages (REQ-090).
 
 English, ASD-STE100. One message per failure class, plus the pass sentence. A message holds
-only the source and entity display names: no secret, no source ID, no status code.
+only the source and entity display names: no secret, no source ID, no status code. The message
+of a refused read also names the permissions that the source lists in its answer (AIAD-539).
 """
 
 from aiad.sync.access_check import AccessCheck, FailureClass
@@ -40,6 +41,13 @@ FAILED: dict[FailureClass, str] = {
     ),
 }
 
+# A refused read whose answer lists permission names (AIAD-539). The Admin cannot give a
+# permission of a sign-in in the app: IT Operations sets it where the sign-in is registered.
+PERMISSION_NAMED = (
+    "The {credential} works, but it cannot read {entity}. "
+    "{source} asks for the {noun} {scopes}. Contact IT Operations."
+)
+
 
 # Failure classes of a pasted TeamOS database link (AIAD-371).
 LINK_FAILURES: dict[str, str] = {
@@ -77,9 +85,13 @@ def message_for(source: str, check: AccessCheck) -> str:
     if check.ok:
         return PASSED.format(source=name, credential=credential, readable=_join(check.readable))
     assert check.failure_class is not None  # noqa: S101 - a failed check always has a class
-    return FAILED[check.failure_class].format(
-        source=name, credential=credential, entity=check.entity or "this data"
-    )
+    entity = check.entity or "this data"
+    if check.failure_class == "permission_missing" and check.scopes:
+        noun = "permission" if len(check.scopes) == 1 else "permissions"
+        return PERMISSION_NAMED.format(
+            source=name, credential=credential, entity=entity, noun=noun, scopes=_join(check.scopes)
+        )
+    return FAILED[check.failure_class].format(source=name, credential=credential, entity=entity)
 
 
 # Failure classes of a stored sync error (a class name, never an error text).
@@ -110,8 +122,17 @@ ACCESS_ENDED_MESSAGES: dict[str, str] = {
 }
 
 
-def run_failure(source: str, error: str | None) -> tuple[str, str]:
-    """The failure class and message of a failed run, from its stored error class name."""
+# A sign-in has no token or key to copy (AIAD-528). The access test names what the source refuses.
+SIGN_IN_REFUSED = (
+    '{source} refused a request of AIAD. Open "Manage" and select "Test again" to see the cause.'
+)
+
+
+def run_failure(source: str, error: str | None, *, signed_in: bool = False) -> tuple[str, str]:
+    """The failure class and message of a failed run, from its stored error class name.
+
+    `signed_in` says that the stored access of the source comes from a sign-in (OAuth).
+    """
     if error == "SourceAccessEnded" and source in SOURCES:
         return ACCESS_ENDED, ACCESS_ENDED_MESSAGES.get(source, ACCESS_ENDED_MESSAGE)
     if error == "MassDeleteStopped":
@@ -120,6 +141,8 @@ def run_failure(source: str, error: str | None) -> tuple[str, str]:
     if failure_class is None or source not in SOURCES:
         return GENERAL_FAILURE, GENERAL_FAILURE_MESSAGE
     name, credential = SOURCES[source]
+    if signed_in and failure_class == "access_rejected":
+        return failure_class, SIGN_IN_REFUSED.format(source=name)
     return failure_class, FAILED[failure_class].format(
         source=name, credential=credential, entity="this data"
     )
