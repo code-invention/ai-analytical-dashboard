@@ -3,7 +3,7 @@ key: AIAD-541
 type: bug
 title: "Browser tests: the contrast scan can run while a button colour still
   fades, so the frontend job fails at random"
-status: in_review
+status: done
 parent: AIAD-187
 labels:
   - frontend
@@ -38,3 +38,5 @@ Severity: minor
 - 2026-12-24 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
 - 2026-12-24 (main-session): in_progress -> in_review
+- 2026-12-24 (main-session): Review of PR 469 (APPROVE, 3 findings): the test of a kept colour now asserts the contrast finding. Possible follow-up from the review, not done here: the scan can also wait for finite keyframe animations (the pop of a dialog or a menu, the rise of a toast).
+- 2026-12-24 (main-session): in_review -> done
