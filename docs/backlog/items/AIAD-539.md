@@ -3,12 +3,13 @@ key: AIAD-539
 type: bug
 title: The Asana first import still fails on Dev, and the access test does not
   name the permission that Asana asks for
-status: in_progress
+status: in_review
 parent: AIAD-488
 labels:
   - backend
   - risk:medium
 estimate: S
+pr: https://github.com/code-invention/ai-analytical-dashboard/pull/466
 ---
 Environment: dev; deploy `b13243df` (2026-12-24). The tenant with the Asana sign-in. Found by the main session in the data status of the `deploy-dev` log, 2026-12-24.
 
@@ -44,3 +45,4 @@ Severity: major
 ## Log
 - 2026-12-24 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
+- 2026-12-24 (main-session): in_progress -> in_review
