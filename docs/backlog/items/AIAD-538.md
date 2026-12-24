@@ -3,7 +3,7 @@ key: AIAD-538
 type: task
 title: "Show the app name in the records of Projects across apps, and add the
   follow-up tests of PR #460"
-status: in_review
+status: done
 parent: AIAD-42
 labels:
   - frontend
@@ -32,3 +32,5 @@ The records of the widget **Projects across apps** show the name of each app (MO
 - 2026-12-23 (main-session): created
 - 2026-12-24 (main-session): backlog -> in_progress
 - 2026-12-24 (main-session): in_progress -> in_review
+- 2026-12-24 (main-session): Review of PR #465: APPROVE on b82706e1. Open point, a nit that does not block: no test covers an unknown key in the column source of the records panel, and the lookup has no Object.hasOwn guard. The view gives moco, jira and asana only. Handle it with the next change of the panel.
+- 2026-12-24 (main-session): in_review -> done
