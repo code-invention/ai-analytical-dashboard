@@ -37,10 +37,22 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def run_json(run: SyncRun) -> dict[str, Any]:
+async def _signed_in_sources(session: AsyncSession, tenant: str) -> dict[str, bool]:
+    """Each source with a stored access, and whether the access comes from a sign-in (OAuth)."""
+    rows = await session.execute(
+        select(ConnectorCredential.source, ConnectorCredential.kind).where(
+            ConnectorCredential.tenant_id == tenant
+        )
+    )
+    return {source: kind == "oauth" for source, kind in rows.all()}
+
+
+def run_json(run: SyncRun, *, signed_in: bool = False) -> dict[str, Any]:
     """The result fields of one run; the failure class and message only for a failed run."""
     api = INTERNAL_TO_API.get(run.source, run.source)
-    failure = run_failure(api, run.error) if run.status == "failed" else (None, None)
+    failure = (
+        run_failure(api, run.error, signed_in=signed_in) if run.status == "failed" else (None, None)
+    )
     duration = int((run.ended_at - run.started_at).total_seconds() * 1000) if run.ended_at else None
     return {
         "kind": run.job_type,
@@ -62,7 +74,7 @@ def _entity_counts(run: SyncRun) -> dict[str, int]:
 
 
 def _first_import(
-    open_job: tuple[str, datetime] | None, backfill: SyncRun | None
+    open_job: tuple[str, datetime] | None, backfill: SyncRun | None, *, signed_in: bool
 ) -> dict[str, Any]:
     state: dict[str, Any] = {
         "state": "none",
@@ -81,7 +93,7 @@ def _first_import(
         state["counts"] = _entity_counts(backfill)
         # A later run of another kind can succeed (the nightly reconcile), so the card takes the
         # cause of the failed first import from here, not from `lastRun` (AIAD-527).
-        state["message"] = run_json(backfill)["message"]
+        state["message"] = run_json(backfill, signed_in=signed_in)["message"]
     return state
 
 
@@ -100,13 +112,7 @@ async def _newest(
 
 async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[str, Any]]:
     """The card data of every source, by internal source name."""
-    with_access = set(
-        (
-            await session.execute(
-                select(ConnectorCredential.source).where(ConnectorCredential.tenant_id == tenant)
-            )
-        ).scalars()
-    )
+    with_access = await _signed_in_sources(session, tenant)
     newest = await _newest(session, tenant, SyncRun.started_at)
     finished_by_source = await _newest(
         session, tenant, SyncRun.ended_at, SyncRun.ended_at.is_not(None)
@@ -142,10 +148,11 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
             status = "sync_failed"
         else:
             status = "connected"
-        last_run = run_json(last) if last else None
+        signed_in = with_access.get(source, False)
+        last_run = run_json(last, signed_in=signed_in) if last else None
         if last_run and status == "sync_failed" and finished is not None:
             # A retry may be running: the card still names the cause of the failed run.
-            failed = run_json(finished)
+            failed = run_json(finished, signed_in=signed_in)
             last_run["failureClass"], last_run["message"] = (
                 failed["failureClass"],
                 failed["message"],
@@ -155,7 +162,9 @@ async def source_overview(session: AsyncSession, tenant: str) -> dict[str, dict[
             "lastSuccessAt": _iso(last_success.get(source)),
             "lastRun": last_run,
             "counts": counts.get(source, {}),
-            "firstImport": _first_import(jobs.get(source), backfills.get(source)),
+            "firstImport": _first_import(
+                jobs.get(source), backfills.get(source), signed_in=signed_in
+            ),
         }
     return result
 
@@ -179,11 +188,12 @@ async def list_sync_runs(
             query.order_by(SyncRun.started_at.desc(), SyncRun.id.desc()).limit(limit)
         )
     ).scalars()
+    signed_in = await _signed_in_sources(session, context.tenant_id)
     return [
         {
             "id": str(run.id),
             "source": INTERNAL_TO_API.get(run.source, run.source),
-            **run_json(run),
+            **run_json(run, signed_in=signed_in.get(run.source, False)),
             "recordsRead": run.records_read,
             "recordsWritten": run.records_written,
             "recordsUnchanged": run.records_unchanged,

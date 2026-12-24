@@ -740,6 +740,7 @@ The panel **Manage <source>** shows:
 - **Last successful sync**
 - **First import**: the end time of the first import and the number of records that it brought in.
 - **Last error**: this part shows only when a run failed.
+  For a source that you connected with a sign-in, the text can say that the source refused a request of AIAD. Then select **Test again** to see the cause.
 - **Recent runs**: the type, the result, the start time and the number of records saved.
 
 The panel has these buttons:

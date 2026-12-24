@@ -122,8 +122,17 @@ ACCESS_ENDED_MESSAGES: dict[str, str] = {
 }
 
 
-def run_failure(source: str, error: str | None) -> tuple[str, str]:
-    """The failure class and message of a failed run, from its stored error class name."""
+# A sign-in has no token or key to copy (AIAD-528). The access test names what the source refuses.
+SIGN_IN_REFUSED = (
+    '{source} refused a request of AIAD. Open "Manage" and select "Test again" to see the cause.'
+)
+
+
+def run_failure(source: str, error: str | None, *, signed_in: bool = False) -> tuple[str, str]:
+    """The failure class and message of a failed run, from its stored error class name.
+
+    `signed_in` says that the stored access of the source comes from a sign-in (OAuth).
+    """
     if error == "SourceAccessEnded" and source in SOURCES:
         return ACCESS_ENDED, ACCESS_ENDED_MESSAGES.get(source, ACCESS_ENDED_MESSAGE)
     if error == "MassDeleteStopped":
@@ -132,6 +141,8 @@ def run_failure(source: str, error: str | None) -> tuple[str, str]:
     if failure_class is None or source not in SOURCES:
         return GENERAL_FAILURE, GENERAL_FAILURE_MESSAGE
     name, credential = SOURCES[source]
+    if signed_in and failure_class == "access_rejected":
+        return failure_class, SIGN_IN_REFUSED.format(source=name)
     return failure_class, FAILED[failure_class].format(
         source=name, credential=credential, entity="this data"
     )
