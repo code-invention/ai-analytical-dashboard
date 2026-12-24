@@ -3,7 +3,7 @@ key: AIAD-528
 type: bug
 title: "Asana card: the sign-in gets token advice on access_rejected, and
   architecture 5.3 still names the smallest access-test read"
-status: in_review
+status: done
 parent: AIAD-489
 labels:
   - backend
@@ -37,3 +37,5 @@ Severity: minor
 - 2026-12-24 (main-session): AIAD-539 corrected the access-test line of architecture 5.3 (the test reads with the opt_fields of the sync, and the task read is the task request of the first import). The message for a sign-in connection stays open here.
 - 2026-12-24 (main-session): backlog -> in_progress
 - 2026-12-24 (main-session): in_progress -> in_review
+- 2026-12-24 (main-session): Review of PR 468 (APPROVE, 2 nits): a Notion sign-in test guards the two source names. The run sentence sends the Admin to "Test again" and not to a new connection, because a new connection does not repair a missing permission (AIAD-540). Tech Lead check: confirm the wording of the new REQ-088 criterion.
+- 2026-12-24 (main-session): in_review -> done
